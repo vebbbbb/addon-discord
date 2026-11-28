@@ -7,6 +7,7 @@
 ## X-Website: https://github.com/vebbbbb/addon-discord
 
 Json.lua
+Compat.lua
 Data\Classes.lua
 Data\Dungeons.lua
 Data\Legacy.lua
@@ -14,6 +15,7 @@ Data\Attunements.lua
 Data\QuestRewards.lua
 Data\ClassGear.lua
 Data\DeathLines.lua
+Data\ProfSpecs.lua
 Core.lua
 Group.lua
 Barcode.lua

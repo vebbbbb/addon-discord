@@ -8,9 +8,9 @@ N.MIN_POST_STANDING = 5 -- 5 Friendly, 6 Honored, 7 Revered, 8 Exalted
 
 function N:Scan()
   local cache = ns.char.rep
-  local n = GetNumFactions and GetNumFactions() or 0
+  local n = ns.API.NumFactions()
   for i = 1, n do
-    local name, _, standingID, _, _, _, _, _, isHeader, _, hasRep, _, _, factionID = GetFactionInfo(i)
+    local name, standingID, isHeader, hasRep, factionID = ns.API.Faction(i)
     if name and standingID and (not isHeader or hasRep) then
       local key = factionID and tostring(factionID) or name
       local old = cache[key]

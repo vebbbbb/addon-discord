@@ -5,6 +5,10 @@
 --              plain "Riding" skill. The first scan after login only seeds the cache.
 --   dualspec - the number of talent groups goes from 1 to 2 (GetNumTalentGroups), with a
 --              system-message fallback. Posted once per character.
+--   profspec - a profession specialization from Data/ProfSpecs.lua is learned (any of its spell
+--              IDs becomes known; SPELLS_CHANGED / LEARNED_SPELL_IN_SKILL_LINE). Seeded at login.
+--   legacy   - Legacy level up: renown of Forever's legacy major faction (2802) increases
+--              (MAJOR_FACTION_RENOWN_LEVEL_CHANGED). Settings kind "legacy".
 local _, ns = ...
 local N = ns.NewNotifier("unlock")
 
@@ -20,11 +24,10 @@ function N.IsRiding(name)
 end
 
 function N:ScanRiding()
-  if not (GetNumSkillLines and GetSkillLineInfo) then return end
   local cache = ns.char.riding
   local seeding = not ns.char.ridingSeeded
-  for i = 1, GetNumSkillLines() do
-    local name, isHeader, _, rank = GetSkillLineInfo(i)
+  for i = 1, ns.API.NumSkillLines() do
+    local name, isHeader, rank = ns.API.SkillLine(i)
     if name and not isHeader and N.IsRiding(name) and rank then
       local old = cache[name] or 0
       cache[name] = rank
@@ -41,12 +44,44 @@ function N:ScanRiding()
   ns.char.ridingSeeded = true
 end
 
-local function talentGroups()
-  if GetNumTalentGroups then
-    local ok, n = pcall(GetNumTalentGroups)
-    if ok then return tonumber(n) end
+function N:ScanSpecs()
+  local known = ns.char.profspecs
+  local seeding = not ns.char.profspecsSeeded
+  for _, spec in ipairs(ns.Data.ProfSpecs or {}) do
+    if not known[spec.title] then
+      for _, id in ipairs(spec.spells or {}) do
+        if ns.API.SpellKnown(id) then
+          known[spec.title] = true
+          if not seeding then
+            ns.Emit("unlock", { sub = "profspec", skill = spec.title, extra = spec.profession },
+              { kind = "profspec", priority = true })
+          end
+          break
+        end
+      end
+    end
   end
+  ns.char.profspecsSeeded = true
 end
+
+N.LEGACY_FACTION = 2802
+function N:OnRenown(factionID, newLevel, oldLevel)
+  if tonumber(factionID) ~= self.LEGACY_FACTION then return end
+  newLevel = tonumber(newLevel)
+  if not newLevel then return end
+  local best = ns.char.legacyLevel or tonumber(oldLevel) or 0
+  if newLevel <= best then return end
+  ns.char.legacyLevel = newLevel
+  ns.Emit("unlock", { sub = "legacy", rank = newLevel }, { kind = "legacy", priority = true })
+end
+
+function N:SeedRenown()
+  if ns.char.legacyLevel or not (C_MajorFactions and C_MajorFactions.GetCurrentRenownLevel) then return end
+  local ok, lvl = pcall(C_MajorFactions.GetCurrentRenownLevel, self.LEGACY_FACTION)
+  if ok and tonumber(lvl) then ns.char.legacyLevel = tonumber(lvl) end
+end
+
+local function talentGroups() return ns.API.NumSpecGroups() end
 
 function N:CheckDualSpec(fromMessage)
   if ns.char.dualspec then return end
@@ -75,6 +110,13 @@ function N:Init()
   ns.char.riding = ns.char.riding or {}
   self:ScanRiding()
   self:CheckDualSpec() -- seeds: a character that already has dual spec is never posted
+  ns.char.profspecs = ns.char.profspecs or {}
+  self:ScanSpecs()
+  self:SeedRenown()
+  for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB" }) do
+    ns.On(e, function() N:ScanSpecs() end)
+  end
+  ns.On("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", function(_, id, new, old) N:OnRenown(id, new, old) end)
   ns.On("SKILL_LINES_CHANGED", function() N:ScanRiding() end)
   for _, e in ipairs({ "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB" }) do
     ns.On(e, function() N:CheckDualSpec() end)

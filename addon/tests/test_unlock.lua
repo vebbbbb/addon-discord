@@ -35,3 +35,33 @@ H.test("unlock: dual spec posts once when the talent groups go from 1 to 2", fun
   local ns3 = H.Boot({ setup = function(w) w.talentGroups = 2 end })
   H.eq(#H.EventsOfType(ns3, "unlock"), 0, "already had dual spec: no post")
 end)
+
+H.test("unlock: profession specialization posts once; known specs only seed", function()
+  local ns = H.Boot({ setup = function(w) w.spells[20219] = true end }) -- already Gnomish
+  W.Fire("SPELLS_CHANGED")
+  H.eq(#H.EventsOfType(ns, "unlock"), 0)
+  W.spells[10656] = true -- learns Dragonscale Leatherworking
+  W.Fire("SPELLS_CHANGED")
+  W.Fire("LEARNED_SPELL_IN_SKILL_LINE")
+  local ev = H.EventsOfType(ns, "unlock")
+  H.eq(#ev, 1)
+  H.contains(ev[1].raw, '"sub":"profspec"')
+  H.contains(ev[1].raw, "Dragonscale Leatherworker")
+  ns.Options.SetEnabled("profspec", false)
+  W.spells[9787] = true
+  W.Fire("SPELLS_CHANGED")
+  H.eq(#H.EventsOfType(ns, "unlock"), 1, "switched off")
+end)
+
+H.test("unlock: legacy level posts on renown increase of faction 2802 only", function()
+  local ns = H.Boot({ setup = function(w) w.renown[2802] = 4 end })
+  W.Fire("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", 2600, 5, 4)
+  W.Fire("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", 2802, 4, 3) -- not above the seed
+  H.eq(#H.EventsOfType(ns, "unlock"), 0)
+  W.Fire("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", 2802, 5, 4)
+  W.Fire("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", 2802, 5, 4)
+  local ev = H.EventsOfType(ns, "unlock")
+  H.eq(#ev, 1)
+  H.contains(ev[1].raw, '"sub":"legacy"')
+  H.contains(ev[1].raw, '"rank":5')
+end)

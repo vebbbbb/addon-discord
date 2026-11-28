@@ -45,6 +45,8 @@ Settings, state and log live in `~/.config/NAVTOK/`.
 | Recipe | you learn a recipe/pattern/plan **from an item**: Alchemy and Enchanting from green, other professions from blue (trainer recipes are not posted) |
 | Quest reward | notable quest turn-ins: **attunements** (Onyxia, Molten Core), **Tier 0.5** upgrade stages, **epic** rewards, blue rewards from **dungeon/raid quests** that your class can equip, and a short allowlist (Carrot on a Stick, ...) |
 | Riding | you learn riding (normal mount) or epic riding |
+| Profession specialization | you become e.g. a Goblin Engineer, Dragonscale Leatherworker or Weaponsmith |
+| Legacy level | your WoW Forever Legacy level goes up |
 | Dual spec | you unlock Dual Specialization |
 | PvP | your **PvP rank goes up**, **lifetime honorable kill milestones** (100, 250, 500, 1,000 ...), and one **world PvP summary** after a fight ("Veb, Kjell: 9 honorable kills in Hillsbrad" + the players you killed). Never from battlegrounds. |
 | Skill | a profession or weapon skill reaches 75 / 150 / 225 / 300 |
@@ -71,7 +73,7 @@ a dungeon summary, a battleground result or a world PvP fight is posted **once f
 |---|---|
 | `/navtok` | status, what is posted, and the list of commands |
 | `/navtok settings` | window: switch post types on/off, minimum rarity, profession milestones, level interval |
-| `/navtok off <type>` / `on <type>` | e.g. `/navtok off rare` (types: loot, need, equip, recipe, level, skill, reputation, dungeon, bg, rare, legacy, quest, riding, dualspec) |
+| `/navtok off <type>` / `on <type>` | e.g. `/navtok off rare` (types: loot, need, equip, recipe, level, skill, reputation, dungeon, bg, rare, legacy, quest, riding, dualspec, profspec, pvp) |
 | `/navtok set <name> <value>` | `loot epic`, `need green`, `boe rare`, `recipe green`, `skills 75,150,225,300`, `levels 5` |
 | `/navtok test <type>` | post a fake event (marked TEST). Types: loot, skill, level, reputation, death, dungeon, bg, legacy, rare, equip, recipe |
 | `/navtok position tl\|tr\|bl\|br` | move the barcode to another screen corner (default top-right) |

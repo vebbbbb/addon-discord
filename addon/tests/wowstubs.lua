@@ -6,6 +6,8 @@ _G.W = W
 local function noop() end
 
 function W.Reset()
+  if W.RestoreClassic then W.RestoreClassic() end
+  W.spells, W.renown = {}, {}
   W.now = 1000.0                  -- GetTime()
   W.epoch = 1764160000            -- time() at GetTime() == 1000
   W.frames = {}
@@ -360,5 +362,56 @@ end
 -- WoW globals the addon may touch
 unpack = unpack or table.unpack
 noop()
+
+
+-- Spells and Forever's legacy renown
+W.spells = {}                    -- [spellID] = true when known
+function IsPlayerSpell(id) return W.spells[id] == true end
+C_MajorFactions = { GetCurrentRenownLevel = function(id) return W.renown and W.renown[id] or 0 end }
+
+-- Forever mode: the modern client has no classic globals for these, only C_ APIs.
+local CLASSIC = { "GetItemInfo", "GetItemInfoInstant", "IsEquippableItem", "GetNumFactions", "GetFactionInfo",
+  "GetNumSkillLines", "GetSkillLineInfo", "GetQuestTagInfo", "GetNumTalentGroups", "GetContainerNumSlots",
+  "GetContainerItemLink", "GetContainerItemInfo", "IsPlayerSpell" }
+local saved = {}
+for _, n in ipairs(CLASSIC) do saved[n] = _G[n] end
+function W.RestoreClassic()
+  for _, n in ipairs(CLASSIC) do _G[n] = saved[n] end
+  C_Item, C_Reputation, C_SkillInfo, C_QuestLog, C_SpellBook, C_Container, GetNumSpecGroups = nil, nil, nil, nil, nil, nil, nil
+end
+function W.ForeverMode()
+  local s = saved
+  C_Item = { GetItemInfo = s.GetItemInfo, GetItemInfoInstant = s.GetItemInfoInstant,
+    IsEquippableItem = s.IsEquippableItem }
+  C_Reputation = {
+    GetNumFactions = s.GetNumFactions,
+    GetFactionDataByIndex = function(i)
+      local f = W.factions[i]
+      if not f then return nil end
+      return { name = f.name, reaction = f.standingID, isHeader = f.isHeader or false,
+        isHeaderWithRep = f.hasRep or false, factionID = f.factionID }
+    end,
+  }
+  C_SkillInfo = {
+    GetNumSkillLines = s.GetNumSkillLines,
+    GetSkillLineInfo = function(i)
+      local sk = W.skills[i]
+      return sk and { name = sk.name, isHeader = sk.header or false, rank = sk.rank }
+    end,
+  }
+  C_QuestLog = { GetQuestTagInfo = function()
+    if W.quest and W.quest.tagID then return { tagID = W.quest.tagID, tagName = W.quest.tagName } end
+  end }
+  C_SpellBook = { IsSpellKnown = function(id) return W.spells[id] == true end }
+  C_Container = { GetContainerNumSlots = s.GetContainerNumSlots, GetContainerItemLink = s.GetContainerItemLink,
+    GetContainerItemInfo = function(bag, slot)
+      local link = W.bags[bag] and W.bags[bag][slot]
+      if not link then return nil end
+      local id = tonumber(link:match("item:(%d+)"))
+      return { itemID = id, hyperlink = link, isBound = W.bound[id] and true or false }
+    end }
+  GetNumSpecGroups = s.GetNumTalentGroups
+  for _, n in ipairs(CLASSIC) do _G[n] = nil end
+end
 
 return W

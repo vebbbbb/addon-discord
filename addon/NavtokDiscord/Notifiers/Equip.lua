@@ -24,24 +24,8 @@ end
 -------------------------------------------------------------------------------
 N.unbound = {} -- itemID -> true (seen unbound in the bags)
 
-local function bagSlots(bag)
-  if C_Container and C_Container.GetContainerNumSlots then return C_Container.GetContainerNumSlots(bag) or 0 end
-  if GetContainerNumSlots then return GetContainerNumSlots(bag) or 0 end
-  return 0
-end
-
--- itemID, isBound (nil when the client cannot tell) of a bag slot
-local function slotInfo(bag, slot)
-  if C_Container and C_Container.GetContainerItemInfo then
-    local info = C_Container.GetContainerItemInfo(bag, slot)
-    if info then return info.itemID, info.isBound end
-    return nil
-  end
-  if GetContainerItemInfo then
-    local _, _, _, _, _, _, link, _, _, itemID, isBound = GetContainerItemInfo(bag, slot)
-    return itemID or itemIdOf(link), isBound
-  end
-end
+local function bagSlots(bag) return ns.API.BagSlots(bag) end
+local function slotInfo(bag, slot) return ns.API.BagItem(bag, slot) end
 
 function N:ScanBags()
   local seen = {}
@@ -58,7 +42,7 @@ function N:Post(id, link, slot)
   -- already posted as loot (need win / epic loot) in the last 24 h: one post per item
   if ns.notifiers.loot and ns.notifiers.loot.WasPosted(id) then return end
   if self.lastPosted == id and GetTime() - (self.lastAt or 0) < 30 then return end
-  local name, _, quality = GetItemInfo(link)
+  local name, _, quality = ns.API.ItemInfo(link)
   if (quality or 0) < (tonumber((ns.settings or ns.DEFAULTS).equipMinQuality) or 3) then return end
   self.lastPosted, self.lastAt = id, GetTime()
   ns.Emit("equip", { itemId = id, quality = quality, slot = slot,

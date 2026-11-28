@@ -33,7 +33,7 @@ B.FIELDS = {
   equip      = { "itemId", "quality", "slot", "item" },
   recipe     = { "itemId", "quality", "item", "learned" },
   quest      = { "sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest" },
-  unlock     = { "sub", "rank", "skill" },
+  unlock     = { "sub", "rank", "skill", "extra" },
 }
 
 -- Free-text fields that may be shortened (first entry is shortened first) to fit MAX_PAYLOAD.
@@ -43,7 +43,7 @@ B.TRIM_ORDER = {
   bg = { "group", "bg" }, legacy = { "group", "text" }, rare = { "subzone", "group", "zone", "npc" },
   pvp = { "victims", "zone", "group", "extra" },
   equip = { "item" }, recipe = { "learned", "item" }, quest = { "quest", "extra", "item" },
-  unlock = { "skill" },
+  unlock = { "extra", "skill" },
 }
 
 local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift

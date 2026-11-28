@@ -79,10 +79,10 @@ local AFTER = {
     end
   end,
   UPDATE_FACTION = function()
-    local n = GetNumFactions and GetNumFactions() or 0
-    P.Log("GetNumFactions -> " .. n)
+    local n = ns.API.NumFactions()
+    P.Log("factions -> " .. n)
     for i = 1, n do
-      P.Log("GetFactionInfo(" .. i .. ") -> " .. safe(GetFactionInfo, i))
+      P.Log("faction(" .. i .. ") -> " .. safe(ns.API.Faction, i))
     end
   end,
   ACHIEVEMENT_EARNED = function()

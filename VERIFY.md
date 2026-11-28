@@ -277,6 +277,24 @@ Please record:
 `navtok.log` lists every client found with its score and reasons
 (`found client ... score N [...]`). Adjust the rules once the real layout is known.
 
+## 11. Modern API (Compat.lua) and the new posts
+
+Forever runs on the modern client, so NAVTOK uses the `C_` APIs when the classic globals are
+missing (see docs/forever-api.md). Check after updating and `/reload`:
+
+1. Run `/dump GetItemInfo, C_Item.GetItemInfo, GetNumFactions, C_Reputation.GetNumFactions`.
+   Note which are `nil`. Either way, the next steps should work.
+2. Win a Need roll in a group: it posts (this was the main bug the compat layer fixes).
+3. Equip a blue BoE from your bags: it posts.
+4. Gain a reputation standing: it posts.
+5. Learn a profession specialization (e.g. Goblin Engineer, Dragonscale Leatherworking,
+   Weaponsmith): "<name> became a ...!" is posted. Already-known ones do not post at login.
+6. Gain a Legacy level: "<name> reached Legacy level N!" is posted. If nothing comes, run
+   `/navtok probe on` and check that `MAJOR_FACTION_RENOWN_LEVEL_CHANGED(2802, ...)` appears.
+7. Combat log: run `/dump C_CombatLog and C_CombatLog.IsCombatLogRestricted and
+   C_CombatLog.IsCombatLogRestricted()`. If it prints `false`, exact killer names on deaths are
+   possible in a later version.
+
 ---
 
 ## Also worth a look
@@ -287,7 +305,7 @@ Please record:
 - [ ] `GET_ITEM_INFO_RECEIVED` fires for uncached epics, so `/navtok test loot` and real loot of
       a never-seen item both post.
 - [ ] `PLAYER_DEAD` does not fire on login while dead (the addon ignores the first 3 s anyway).
-- [ ] `GetItemInfo` quality values match the classic-era numbering (4 = epic).
+- [ ] `GetItemInfo` / `C_Item.GetItemInfo` quality values match the classic-era numbering (4 = epic).
 - [ ] The Wowhead base URL in `config.json` → `wowhead_base` points somewhere sensible for
       Forever items.
 - [ ] Idle CPU of NAVTOK.exe is about 0% and memory stays under 40 MB (Task Manager) over a

@@ -1,6 +1,8 @@
 -- run.lua: offline test runner.  Usage: luajit addon/tests/run.lua [filter]
 local dir = (arg and arg[0] or ""):match("^(.*)[/\\]") or "."
 dofile(dir .. "/harness.lua")
+H.forever = os.getenv("NAVTOK_FOREVER") == "1"
+if H.forever then print("Forever mode: classic globals removed, only C_ APIs") end
 
 local files = {
   "test_json.lua", "test_barcode.lua", "test_screenshot.lua", "test_core.lua",

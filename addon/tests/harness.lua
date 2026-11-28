@@ -22,6 +22,7 @@ end
 function H.Boot(opts)
   opts = opts or {}
   W.Reset()
+  if H.forever then W.ForeverMode() end
   if opts.setup then opts.setup(W) end
   NavtokDiscordDB = opts.db
   local ns = {}

@@ -12,6 +12,7 @@ O.KINDS = {
   { "reputation", "Reputation" }, { "dungeon", "Dungeon / raid clears" }, { "bg", "Battlegrounds" },
   { "rare", "Rare kills" }, { "legacy", "Legacy challenges" },
   { "quest", "Quest rewards" }, { "riding", "Riding skill" }, { "dualspec", "Dual spec" },
+  { "profspec", "Profession specializations" },
   { "pvp", "World PvP / ranks / HK milestones" },
 }
 O.QUALITY = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }

@@ -76,7 +76,7 @@ var fields = map[string][]string{
 	"equip":      {"itemId", "quality", "slot", "item"},
 	"recipe":     {"itemId", "quality", "item", "learned"},
 	"quest":      {"sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest"},
-	"unlock":     {"sub", "rank", "skill"},
+	"unlock":     {"sub", "rank", "skill", "extra"},
 }
 
 // Fields returns the ordered payload fields of a type.

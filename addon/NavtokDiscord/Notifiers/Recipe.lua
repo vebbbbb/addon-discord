@@ -9,18 +9,13 @@ local N = ns.NewNotifier("recipe")
 N.WINDOW = 10
 N.RECIPE_CLASS = 9
 
-local function containerLink(bag, slot)
-  if C_Container and C_Container.GetContainerItemLink then return C_Container.GetContainerItemLink(bag, slot) end
-  if GetContainerItemLink then return GetContainerItemLink(bag, slot) end
-end
+local function containerLink(bag, slot) return ns.API.BagLink(bag, slot) end
 
 local function isRecipe(link)
   if not link then return false end
-  if GetItemInfoInstant then
-    local _, _, _, _, _, classID = GetItemInfoInstant(link)
-    if classID then return classID == N.RECIPE_CLASS end
-  end
-  local _, _, _, _, _, itemType = GetItemInfo(link)
+  local _, _, _, _, _, classID = ns.API.ItemInfoInstant(link)
+  if classID then return classID == N.RECIPE_CLASS end
+  local _, _, _, _, _, itemType = ns.API.ItemInfo(link)
   return itemType == "Recipe"
 end
 
@@ -47,9 +42,9 @@ function N:OnSystem(msg)
     local learned = (msg or ""):match(p)
     if learned then
       self.used = nil
-      local name, _, quality = GetItemInfo(u.link)
+      local name, _, quality = ns.API.ItemInfo(u.link)
       local st = ns.settings or ns.DEFAULTS
-      local subclass = GetItemInfoInstant and select(7, GetItemInfoInstant(u.link))
+      local subclass = select(7, ns.API.ItemInfoInstant(u.link))
       local minQ = (st.recipeMinQualityBy or {})[subclass or -1] or tonumber(st.recipeMinQuality) or 3
       if (quality or 0) < minQ then return end
       ns.Emit("recipe", { itemId = tonumber(u.link:match("item:(%d+)")), quality = quality,

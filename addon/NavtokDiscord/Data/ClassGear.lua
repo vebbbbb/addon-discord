@@ -32,8 +32,8 @@ ns.Data.ClassGearAlways = { armor = set { 0 }, weapon = set { 14, 20 },
 -- Can classFile ever equip this item? Unknown classes/items count as usable.
 function ns.Data.CanClassEquip(classFile, link)
   local gear = ns.Data.ClassGear[classFile or ""]
-  if not gear or not link or not GetItemInfoInstant then return true end
-  local _, _, _, equipLoc, _, classID, subclassID = GetItemInfoInstant(link)
+  if not gear or not link or not ns.API then return true end
+  local _, _, _, equipLoc, _, classID, subclassID = ns.API.ItemInfoInstant(link)
   local always = ns.Data.ClassGearAlways
   if equipLoc and always.equipLoc[equipLoc] then return true end
   if classID == 4 then

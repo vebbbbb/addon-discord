@@ -22,7 +22,7 @@ local function nameOf(link) return link and link:match("%[(.-)%]") end
 -- Reading the quest frame
 -------------------------------------------------------------------------------
 local function itemInfo(link)
-  local name, _, quality = GetItemInfo(link)
+  local name, _, quality = ns.API.ItemInfo(link)
   if quality == nil then
     local c = link:match("|c%x%x(%x%x%x%x%x%x)")
     quality = c and ({ ["9d9d9d"] = 0, ["ffffff"] = 1, ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4,
@@ -42,11 +42,7 @@ end
 
 -- tagID, tagName (classic returns two values, newer clients a table)
 local function questTag(questID)
-  if not (GetQuestTagInfo and questID) then return nil, nil end
-  local ok, a, b = pcall(GetQuestTagInfo, questID)
-  if not ok then return nil, nil end
-  if type(a) == "table" then return a.tagID, a.tagName end
-  return a, b
+  return ns.API.QuestTag(questID)
 end
 
 local DUNGEON_TAGS = { [81] = true, [62] = true, [88] = true, [89] = true }

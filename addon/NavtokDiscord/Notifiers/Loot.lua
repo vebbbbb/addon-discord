@@ -144,7 +144,7 @@ function N:Won(link, rollValue, byHistory)
   if not byHistory and (not at or GetTime() - at > self.NEED_TTL) then return end -- not won by need
   self.needs[id] = nil
   if rollValue then self.rollValues[id] = rollValue end
-  local name, _, quality = GetItemInfo(link)
+  local name, _, quality = ns.API.ItemInfo(link)
   if quality == nil then
     local color = link:match("|c%x%x(%x%x%x%x%x%x)")
     quality = color and ({ ["9d9d9d"] = 0, ["ffffff"] = 1, ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4,
@@ -181,7 +181,7 @@ function N:Handle(link, count)
     self.wonByNeed[itemId] = nil
     return -- already posted as a need win
   end
-  local name, _, quality = GetItemInfo(link)
+  local name, _, quality = ns.API.ItemInfo(link)
   if quality == nil then
     self.pending[itemId] = { link = link, count = count, since = GetTime() }
     ns.After(self.RESOLVE_TIMEOUT, function() self:Timeout(itemId) end)
@@ -193,7 +193,7 @@ end
 function N:OnItemInfo(itemId, success)
   local p = self.pending[itemId]
   if not p then return end
-  local name, _, quality = GetItemInfo(p.link)
+  local name, _, quality = ns.API.ItemInfo(p.link)
   if quality == nil and success ~= false then return end -- still not there, wait for timeout
   self.pending[itemId] = nil
   if quality and quality >= minQuality() then self:Post(p.link, p.count, quality, name) end
@@ -210,7 +210,7 @@ function N:Timeout(itemId)
   local p = self.pending[itemId]
   if not p then return end
   self.pending[itemId] = nil
-  local name, _, quality = GetItemInfo(p.link)
+  local name, _, quality = ns.API.ItemInfo(p.link)
   if quality then
     if quality >= minQuality() then self:Post(p.link, p.count, quality, name) end
   else
@@ -279,7 +279,7 @@ end
 function N:ScanModern(encounterID)
   for _, x in ipairs(self:ModernDrops(encounterID)) do
     local d, w = x.drop, x.drop.winner
-    local key = "m" .. tostring(x.enc) .. ":" .. tostring(d.lootListID)
+    local key = "m" .. tostring(x.enc) .. ":" .. tostring(d.lootListKey or d.lootListID)
     if w and d.itemHyperlink and not self.historyDone[key] then
       self.historyDone[key] = true
       if w.isSelf and isNeedState(w.state) then self:Won(d.itemHyperlink, tonumber(w.roll), true) end
@@ -293,7 +293,7 @@ function N:ProbeModern(encounterID)
   for _, x in ipairs(self:ModernDrops(encounterID)) do
     local d, w = x.drop, x.drop.winner or {}
     log(("history enc=%s drop=%s %s winner=%s state=%s roll=%s self=%s"):format(tostring(x.enc),
-      tostring(d.lootListID), tostring(d.itemHyperlink):gsub("|", "||"), tostring(w.playerName),
+      tostring(d.lootListKey or d.lootListID), tostring(d.itemHyperlink):gsub("|", "||"), tostring(w.playerName),
       tostring(w.state), tostring(w.roll), tostring(w.isSelf)))
   end
 end

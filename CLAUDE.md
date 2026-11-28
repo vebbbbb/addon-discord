@@ -6,8 +6,13 @@ webhook in real time (target: under 2 s), each with a screenshot.
 ## Hard constraints (do not work around them)
 
 * Addons have **no network** access. SavedVariables reach disk only on `/reload`, logout or
-  exit. There is **no combat log** for addons in Forever.
-* Target client: Forever beta 1.60.1, `## Interface: 16001`, classic-era API, **Lua 5.1**.
+  exit. Do not rely on the combat log: `COMBAT_LOG_EVENT_UNFILTERED` exists in the client but
+  may be restricted (`C_CombatLog.IsCombatLogRestricted()`, VERIFY.md item 11).
+* Target client: Forever beta 1.60.1, `## Interface: 16001`, **Lua 5.1**. Forever runs on the
+  MODERN client: many classic globals (GetItemInfo, GetFactionInfo, GetSkillLineInfo,
+  GetQuestTagInfo, GetNumTalentGroups, container functions) may be missing. Always call them
+  through `ns.API` (Compat.lua). `NAVTOK_FOREVER=1 luajit addon/tests/run.lua` runs every test
+  with those globals removed (CI does both). Details: docs/forever-api.md.
   Bit operations use WoW's `bit` library. No third-party Lua libraries.
 * The companion **never** reads game memory, injects anything or sends input to the game.
 * Network: only the webhook URL, plus GitHub Releases when the user clicks "Check for
@@ -31,7 +36,9 @@ addon/NavtokDiscord/          the addon, exactly as installed (embedded into NAV
   Data/Classes.lua            class token -> class id
   Data/Dungeons.lua           final bosses (MAINTAINED BY HAND; ids via gen_data.py --encounters)
   Data/Legacy.lua             legacy challenges = achievements (GENERATED, same script)
+  Data/ProfSpecs.lua          profession specializations -> spell IDs (MAINTAINED BY HAND)
   Core.lua                    namespace, DB, event dispatch (ns.On), ns.Emit, ring buffer
+  Compat.lua                  ns.API: classic global if present, else the modern C_ API
   Group.lua                   group coordination over addon messages (one post per group)
   Barcode.lua                 payload/frame/grid encoder + pixel-perfect drawing
   Screenshot.lua              queue, rate limit, chat hiding, barcode -> Screenshot() -> hide
@@ -126,7 +133,7 @@ SavedVariables JSON line (sorted keys), produced by `Core.lua` `ns.Emit`:
 | equip | itemId, quality, slot, item | EQUIP_BIND_CONFIRM / AUTOEQUIP_BIND_CONFIRM (BoE bind popup), then PLAYER_EQUIPMENT_CHANGED within 15 s with the same item; quality ≥ `equipMinQuality` (3); skipped when the item was posted as loot (need win / epic loot) in the last 24 h (`char.lootPosted`) | 0.3 s |
 | recipe | itemId, quality, item, learned | hooked UseContainerItem on a Recipe-class item (classID 9), then ERR_LEARN_RECIPE_S/ERR_LEARN_SPELL_S within 10 s (trainer recipes never match); quality ≥ `recipeMinQualityBy[subclass]` (Alchemy 6 / Enchanting 8: green) else `recipeMinQuality` (3, blue) | 0 |
 | quest | sub, questId, itemId, quality, stage, item, extra, quest | QUEST_COMPLETE snapshot (GetQuestID, GetTitleText, GetQuestItemLink reward/choice, GetQuestTagInfo); chosen reward via hooksecurefunc("GetQuestReward"); post after QUEST_TURNED_IN confirmed by LOOT_ITEM_PUSHED_SELF (5 s timeout, immediately when no item is expected). Highest priority wins: attunement (Data/Attunements.lua) > tier05 (Data/QuestRewards.lua Tier05) > epic (q>=4) > dungeon (q>=3, tag Dungeon/Raid, class can equip it per Data/ClassGear.lua; level is ignored) > allowlist (Data/QuestRewards.lua) | 0.3 s |
-| unlock | sub, rank, skill | riding: skill list scan on SKILL_LINES_CHANGED (names with Riding/Horsemanship/Piloting) crossing 75 (riding) or 150 (epicriding), first scan seeds; dualspec: GetNumTalentGroups 1 -> 2 (seeded at login), system-message fallback; once per character. Settings kinds `riding`, `dualspec` | 0 |
+| unlock | sub, rank, skill, extra | riding: skill list scan on SKILL_LINES_CHANGED (names with Riding/Horsemanship/Piloting) crossing 75 (riding) or 150 (epicriding), first scan seeds; dualspec: spec groups 1 -> 2 (seeded at login), system-message fallback; profspec: any spell of a Data/ProfSpecs.lua entry becomes known (SPELLS_CHANGED, seeded), `extra` = profession; legacy: MAJOR_FACTION_RENOWN_LEVEL_CHANGED for faction 2802 above the seeded level, `rank` = legacy level; once per character. Settings kinds `riding`, `dualspec`, `profspec`, `legacy` | 0 |
 | pvp | sub, count, rank, duration, shotSeq, zone, extra, group, victims | rank: UnitPVPRank up (seeded); hk: statistic 588 / GetPVPLifetimeStats crossing 100, 250, 500, 1000...; worldpvp: CHAT_MSG_COMBAT_HONOR_GAIN outside battlegrounds, unique victims shared with the group, after 300 s quiet one post (>= 3 kills) by the alphabetically first participant, candidate kill screenshot (max one per 30 s) | 0 |
 | rare | npcId, classification, mobLevel, npc, zone, subzone | rare/rareelite unit (target, mouseover, nameplate) becomes dead and is not tap-denied, or CHAT_MSG_COMBAT_XP_GAIN "X dies..." for a rare seen in the last 120 s; once per GUID | 0 |
 
@@ -179,6 +186,6 @@ late posts a ` (late)` suffix.
   `go test ./...` runs on Linux.
 * Never log or send user data anywhere but the webhook. The User-Agent is generic.
 * Tests:
-  * `luajit addon/tests/run.lua [filter]`
+  * `luajit addon/tests/run.lua [filter]`, and again with `NAVTOK_FOREVER=1`
   * `go test ./...` (the barcode matrix takes about a minute; `-short` runs it at 8 px only)
   * `GOOS=windows go vet ./...` must pass.

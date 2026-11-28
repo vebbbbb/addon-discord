@@ -26,6 +26,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y luajit
       - name: Addon tests (luajit)
         run: luajit addon/tests/run.lua
+      - name: Addon tests in Forever mode (classic globals removed)
+        run: NAVTOK_FOREVER=1 luajit addon/tests/run.lua
       - name: Barcode fixture is up to date
         run: |
           luajit addon/tests/gen_fixture.lua

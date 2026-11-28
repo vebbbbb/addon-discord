@@ -26,8 +26,7 @@ end
 -- rank
 -------------------------------------------------------------------------------
 function N:CheckRank()
-  if not UnitPVPRank then return end
-  local rank = UnitPVPRank("player")
+  local rank = ns.API.PvPRank()
   if not rank then return end
   local c = ns.char
   -- ranks can decay and climb back (classic honor): only a NEW highest rank is posted
@@ -36,8 +35,7 @@ function N:CheckRank()
   if not best then c.pvpRankBest = rank return end
   if rank > best then
     c.pvpRankBest = rank
-    local name = GetPVPRankInfo and GetPVPRankInfo(rank, "player") or ("Rank " .. rank)
-    local number = GetPVPRankInfo and select(2, GetPVPRankInfo(rank, "player")) or rank
+    local name, number = ns.API.PvPRankInfo(rank)
     ns.Emit("pvp", { sub = "rank", rank = number, extra = name }, { kind = "pvp", priority = true })
   end
 end

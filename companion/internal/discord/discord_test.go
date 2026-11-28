@@ -334,6 +334,9 @@ func TestQuestAndUnlockEmbeds(t *testing.T) {
 		{map[string]string{"sub": "riding", "skill": "Horse Riding", "rank": "75"}, "unlock", "Learned riding!", "riding"},
 		{map[string]string{"sub": "epicriding", "skill": "Horse Riding", "rank": "150"}, "unlock", "Learned epic riding!", "riding epic"},
 		{map[string]string{"sub": "dualspec"}, "unlock", "Unlocked Dual Specialization", "dualspec"},
+		{map[string]string{"sub": "profspec", "skill": "Goblin Engineer", "extra": "Engineering"}, "unlock", "Navtok became a Goblin Engineer!", "profession spec"},
+		{map[string]string{"sub": "profspec", "skill": "Elemental Leatherworker"}, "unlock", "Navtok became an Elemental Leatherworker!", "profession spec"},
+		{map[string]string{"sub": "legacy", "rank": "5"}, "unlock", "Navtok reached Legacy level 5!", "legacy level"},
 	}
 	for _, c := range cases {
 		m := Build(ev(c.typ, c.data), o)

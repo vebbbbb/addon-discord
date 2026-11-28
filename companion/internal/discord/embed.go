@@ -114,6 +114,14 @@ func titleCase(s string) string {
 }
 
 // mdEscape keeps game text from being interpreted as Discord markdown.
+// article returns "an" before a vowel sound, else "a".
+func article(s string) string {
+	if s != "" && strings.ContainsRune("AEIOUaeiou", rune(s[0])) {
+		return "an"
+	}
+	return "a"
+}
+
 func mdEscape(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, "*", `\*`, "_", `\_`, "~", `\~`, "`", "\\`", "|", `\|`, ">", `\>`)
 	return r.Replace(s)
@@ -208,6 +216,10 @@ func SearchTag(e *event.Event) string {
 			return "dualspec"
 		case "epicriding":
 			return "riding epic"
+		case "profspec":
+			return "profession spec"
+		case "legacy":
+			return "legacy level"
 		}
 		return "riding"
 	}
@@ -359,10 +371,19 @@ func Build(e *event.Event, o Options) Message {
 			em.Title, em.Description, em.Color = "Learned epic riding!", "Epic mount unlocked", colorAttune
 		case "dualspec":
 			em.Title, em.Description, em.Color = "Unlocked Dual Specialization", "Two talent specs", classColor(e)
+		case "profspec":
+			em.Title = e.Char + " became " + article(e.Get("skill")) + " " + e.Get("skill") + "!"
+			em.Description, em.Color = "Profession specialization", colorAttune
+			if p := e.Get("extra"); p != "" {
+				em.Description += " (" + mdEscape(p) + ")"
+			}
+		case "legacy":
+			em.Title = fmt.Sprintf("%s reached Legacy level %d!", e.Char, e.Int("rank"))
+			em.Description, em.Color = "WoW Forever legacy", colorAttune
 		default:
 			em.Title, em.Description, em.Color = "Learned riding!", "First mount unlocked", colorWin
 		}
-		if s := e.Get("skill"); s != "" && e.Get("sub") != "dualspec" {
+		if s := e.Get("skill"); s != "" && (e.Get("sub") == "riding" || e.Get("sub") == "epicriding" || e.Get("sub") == "") {
 			em.Description += " (" + mdEscape(s) + ")"
 		}
 	case "recipe":
