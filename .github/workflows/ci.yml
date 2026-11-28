@@ -50,6 +50,10 @@ jobs:
       - name: Version
         id: v
         run: |
+          if [[ "$GITHUB_REF" == refs/tags/* && ! "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '${GITHUB_REF#refs/tags/}' is not a version like v1.2.3 (dots, no commas or spaces). Delete this release and its tag, then publish again with a correct tag."
+            exit 1
+          fi
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "version=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"; else echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"; fi
       - name: Build NAVTOK.exe and addon zip
         run: ./scripts/build.sh "${{ steps.v.outputs.version }}"

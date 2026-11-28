@@ -67,7 +67,8 @@ func Newer(tag, current string) bool {
 
 func parse(v string) [3]int {
 	var out [3]int
-	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	v = strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(v), "v"), "V")
+	v = strings.ReplaceAll(v, ",", ".") // "v1,0,9" typed by mistake
 	v, _, _ = strings.Cut(v, "-")
 	for i, p := range strings.SplitN(v, ".", 3) {
 		out[i], _ = strconv.Atoi(p)
