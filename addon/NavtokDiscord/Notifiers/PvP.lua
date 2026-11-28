@@ -30,9 +30,12 @@ function N:CheckRank()
   local rank = UnitPVPRank("player")
   if not rank then return end
   local c = ns.char
-  local old = c.pvpRank
+  -- ranks can decay and climb back (classic honor): only a NEW highest rank is posted
+  local best = c.pvpRankBest or c.pvpRank
   c.pvpRank = rank
-  if old and rank > old then
+  if not best then c.pvpRankBest = rank return end
+  if rank > best then
+    c.pvpRankBest = rank
     local name = GetPVPRankInfo and GetPVPRankInfo(rank, "player") or ("Rank " .. rank)
     local number = GetPVPRankInfo and select(2, GetPVPRankInfo(rank, "player")) or rank
     ns.Emit("pvp", { sub = "rank", rank = number, extra = name }, { kind = "pvp", priority = true })
@@ -44,8 +47,10 @@ end
 -------------------------------------------------------------------------------
 function N:LifetimeHK()
   if GetStatistic then
+    -- the statistic includes today's kills; GetPVPLifetimeStats lags until the weekly update, so
+    -- it is NOT used as a fallback when statistics exist ("--" right after login = try later)
     local ok, v = pcall(GetStatistic, N.STAT_TOTAL_HK)
-    if ok and tonumber(v) then return tonumber(v) end
+    return ok and tonumber(v) or nil
   end
   if GetPVPLifetimeStats then
     local hk = GetPVPLifetimeStats()
@@ -57,12 +62,28 @@ function N:CheckHK()
   local hk = self:LifetimeHK()
   if not hk then return end
   local c = ns.char
+  if not c.hkPosted then
+    -- older versions did not remember posted milestones: everything up to the stored count was
+    -- already posted
+    c.hkPosted = {}
+    for _, m in ipairs(N.HK_MILESTONES) do
+      if c.lifetimeHK and c.lifetimeHK >= m then c.hkPosted[m] = true end
+    end
+  end
   local old = c.lifetimeHK
+  if old and hk <= old then return end -- the stored count only goes up
   c.lifetimeHK = hk
-  if not old or hk <= old then return end
+  if not old then
+    -- first sighting: milestones already behind us count as posted
+    for _, m in ipairs(N.HK_MILESTONES) do if hk >= m then c.hkPosted[m] = true end end
+    return
+  end
   local reached
   for _, m in ipairs(N.HK_MILESTONES) do
-    if hk >= m and old < m then reached = m end
+    if hk >= m and not c.hkPosted[m] then
+      c.hkPosted[m] = true
+      reached = m
+    end
   end
   if reached then
     ns.Emit("pvp", { sub = "hk", count = reached }, { kind = "pvp", priority = true })

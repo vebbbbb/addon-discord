@@ -83,3 +83,40 @@ H.test("pvp: HK milestones also post inside a battleground (only the world PvP s
   W.Advance(301)
   H.eq(#H.EventsOfType(ns, "pvp"), 1, "no world PvP summary from a battleground")
 end)
+
+H.test("pvp: an HK milestone posts once even if the count flickers (statistic not ready, /reload)", function()
+  local ns = H.Boot({ setup = function(w) w.stats[588] = "98" end })
+  W.stats[588] = "100"
+  W.Fire("PLAYER_PVP_KILLS_CHANGED")
+  W.stats[588] = nil              -- statistic shows "--" for a moment
+  W.Fire("PLAYER_PVP_KILLS_CHANGED")
+  W.stats[588] = "99"             -- a lagging lower number must not re-arm the milestone
+  W.Fire("PLAYER_PVP_KILLS_CHANGED")
+  W.stats[588] = "101"
+  W.Fire("PLAYER_PVP_KILLS_CHANGED")
+  local ns2 = H.Boot({ db = NavtokDiscordDB, setup = function(w) w.stats[588] = "102" end })
+  W.Fire("PLAYER_PVP_KILLS_CHANGED")
+  local n = 0
+  for _, e in ipairs(H.Events(ns2)) do if e.raw:find('"sub":"hk"') then n = n + 1 end end
+  H.eq(n, 1)
+end)
+
+H.test("pvp: a rank regained after decay does not post again", function()
+  local ns = H.Boot({ setup = function(w) w.pvpRank = 7 end })
+  W.pvpRank = 8; W.Fire("PLAYER_PVP_RANK_CHANGED")
+  W.pvpRank = 7; W.Fire("PLAYER_PVP_RANK_CHANGED") -- decay
+  W.pvpRank = 8; W.Fire("PLAYER_PVP_RANK_CHANGED") -- back up: not new
+  W.pvpRank = 9; W.Fire("PLAYER_PVP_RANK_CHANGED") -- new best
+  local n = 0
+  for _, e in ipairs(H.EventsOfType(ns, "pvp")) do if e.raw:find('"sub":"rank"') then n = n + 1 end end
+  H.eq(n, 2)
+end)
+
+H.test("pvp: upgrading from a version without the posted list does not repost 100", function()
+  H.Boot()
+  NavtokDiscordDB.chars["Testchar-Testrealm"].lifetimeHK = 100
+  NavtokDiscordDB.chars["Testchar-Testrealm"].hkPosted = nil
+  local ns = H.Boot({ db = NavtokDiscordDB, setup = function(w) w.stats[588] = "103" end })
+  W.Fire("PLAYER_PVP_KILLS_CHANGED")
+  H.eq(#H.EventsOfType(ns, "pvp"), 0)
+end)
