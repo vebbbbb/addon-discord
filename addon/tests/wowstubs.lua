@@ -31,6 +31,8 @@ function W.Reset()
   W.stats = {}                    -- GetStatistic(id) values
   W.pvpRank = 0
   W.hiddenPopups = {}
+  W.bags = {}
+  W.bound = {}
   StaticPopupDialogs = {}
   W.items = {}                    -- link or id -> { name, quality } ; missing = uncached
   W.factions = {}                 -- list of { name, standingID, isHeader, hasRep, factionID }
@@ -292,6 +294,14 @@ W.equipped = {}      -- [slot] = link
 W.cursor = nil       -- link on the cursor
 function UseContainerItem(bag, slot) if W.hooks.UseContainerItem then W.hooks.UseContainerItem(bag, slot) end end
 function GetContainerItemLink(bag, slot) return W.bags[bag] and W.bags[bag][slot] end
+W.bound = {}         -- [itemID] = true when the bag copy is soulbound
+function GetContainerNumSlots(bag) return W.bags[bag] and 16 or 0 end
+function GetContainerItemInfo(bag, slot)
+  local link = W.bags[bag] and W.bags[bag][slot]
+  if not link then return nil end
+  local id = tonumber(link:match("item:(%d+)"))
+  return nil, 1, false, 3, false, false, link, false, false, id, W.bound[id] and true or false
+end
 function GetInventoryItemLink(_, slot) return W.equipped[slot] end
 function GetCursorInfo() if W.cursor then return "item", tonumber(W.cursor:match("item:(%d+)")), W.cursor end end
 function GetItemInfoInstant(link)

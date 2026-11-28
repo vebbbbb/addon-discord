@@ -165,7 +165,11 @@ Forever's client database defines the legacy challenges as achievements (176 of 
 
 ## 7d. BoE equipped, recipes from items, PvP deaths, settings window
 
-- [ ] BoE: equip a blue BoE item -> confirm the bind popup -> "Equipped [Item]" post. If nothing,
+- [ ] BoE: equip a blue BoE item -> "Equipped [Item]" post. Two detections: the bind popup
+  events, and (independent of the popup) an item seen UNBOUND in the bags that appears in an
+  equipment slot. Check `/run local i=C_Container and C_Container.GetContainerItemInfo(0,1) print(i and i.isBound)`
+  prints true/false (not nil) for an item in the first backpack slot.
+- [ ] (old note) BoE: equip a blue BoE item -> confirm the bind popup -> "Equipped [Item]" post. If nothing,
   check the probe for `EQUIP_BIND_CONFIRM` / `AUTOEQUIP_BIND_CONFIRM` and `PLAYER_EQUIPMENT_CHANGED`.
 - [ ] Recipe: use a recipe item from the bags -> "Learned [Recipe: X]" post; learning from a trainer
   must NOT post. If nothing, note the exact "You have learned ..." chat text.

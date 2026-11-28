@@ -113,3 +113,33 @@ H.test("equip: an epic BoE looted (posted) and equipped gives one post", functio
   H.eq(#H.EventsOfType(ns, "loot"), 1)
   H.eq(#H.EventsOfType(ns, "equip"), 0)
 end)
+
+H.test("equip: BoE detected without the bind popup (unbound in bags -> equipped)", function()
+  local ns = H.Boot()
+  local cord = link(13951, "Cord of Elements")
+  local bound = link(13952, "Bound Belt")
+  W.items[13951] = { name = "Cord of Elements", quality = 3 }
+  W.items[13952] = { name = "Bound Belt", quality = 3 }
+  W.bags[0] = { [1] = cord, [2] = bound }
+  W.bound[13952] = true
+  W.Fire("BAG_UPDATE_DELAYED")
+  -- equip the soulbound belt: no post
+  W.equipped[6] = bound
+  W.Fire("PLAYER_EQUIPMENT_CHANGED", 6, true)
+  H.eq(#H.EventsOfType(ns, "equip"), 0)
+  -- equip the unbound BoE (no EQUIP_BIND_CONFIRM in this client): post
+  W.equipped[6] = cord
+  W.Fire("PLAYER_EQUIPMENT_CHANGED", 6, true)
+  W.bags[0][1] = bound -- swap: the old belt goes to the bags
+  W.Fire("BAG_UPDATE_DELAYED")
+  local ev = H.EventsOfType(ns, "equip")
+  H.eq(#ev, 1)
+  H.contains(ev[1].raw, '"item":"Cord of Elements"')
+  -- swapping the now-bound Cord out and back in again does not post
+  W.bound[13951] = true
+  W.bags[0][1] = cord
+  W.Fire("BAG_UPDATE_DELAYED")
+  W.equipped[6] = cord
+  W.Fire("PLAYER_EQUIPMENT_CHANGED", 6, true)
+  H.eq(#H.EventsOfType(ns, "equip"), 1)
+end)
