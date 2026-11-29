@@ -45,7 +45,16 @@ type Watcher struct {
 
 	readErrLogged bool // only touched by rescanLoop
 	svTimers      map[string]*time.Timer
+	// accWatched: account dirs being watched (a fresh install may not have WTF\Account yet;
+	// the folder check retries). dirMod: last seen modification time per Screenshots folder.
+	accWatched map[string]bool
+	dirMod     map[string]time.Time
+	ticks      int
 }
+
+// FullRescanEvery: every Nth folder check lists the folder even if its modification time did
+// not change (the cheap checks in between only stat the folder).
+const FullRescanEvery = 20
 
 // RescanEvery is the default safety-net interval: the Screenshots folders are also listed this
 // often, in case a file notification was missed.
@@ -64,7 +73,8 @@ func New(cfg Config) (*Watcher, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &Watcher{cfg: cfg, fs: fw, seen: map[string]bool{}, svTimers: map[string]*time.Timer{}}
+	w := &Watcher{cfg: cfg, fs: fw, seen: map[string]bool{}, svTimers: map[string]*time.Timer{},
+		accWatched: map[string]bool{}, dirMod: map[string]time.Time{}}
 	for _, d := range cfg.ScreenshotDirs {
 		_ = os.MkdirAll(d, 0o755)
 		if err := fw.Add(d); err != nil {
@@ -87,6 +97,9 @@ func (w *Watcher) addAccountDir(dir string) {
 	if err := w.fs.Add(dir); err != nil {
 		return
 	}
+	w.mu.Lock()
+	w.accWatched[dir] = true
+	w.mu.Unlock()
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
 		if e.IsDir() {
@@ -227,14 +240,52 @@ func (w *Watcher) rescanLoop(ctx context.Context) {
 				w.cfg.OnLog(fmt.Sprintf("watcher alive (%d screenshots known)", n))
 			}
 		case <-rescan.C:
-			w.rescan(ctx)
+			w.ticks++
+			full := w.ticks%FullRescanEvery == 0
+			if full {
+				w.retryAccounts()
+			}
+			w.rescan(ctx, full)
+		}
+	}
+}
+
+// retryAccounts starts watching account folders that did not exist when NAVTOK started (WoW
+// installed or first logged in later). Runs on the folder-check goroutine, never the event loop.
+func (w *Watcher) retryAccounts() {
+	for _, d := range w.cfg.AccountDirs {
+		w.mu.Lock()
+		done := w.accWatched[d]
+		w.mu.Unlock()
+		if !done {
+			if st, err := os.Stat(d); err == nil && st.IsDir() {
+				w.addAccountDir(d)
+				if w.cfg.OnLog != nil {
+					w.cfg.OnLog("now watching " + d)
+				}
+			}
+		}
+	}
+	for _, d := range w.cfg.ScreenshotDirs {
+		// the Screenshots folder was deleted or never created: watch it again once it exists
+		if _, err := os.Stat(d); err != nil {
+			_ = os.MkdirAll(d, 0o755)
+			_ = w.fs.Add(d)
 		}
 	}
 }
 
 // rescan lists the Screenshots folders and handles image files that no notification announced.
-func (w *Watcher) rescan(ctx context.Context) {
+// Cheap checks only stat the folder and list it when its modification time changed; full checks
+// always list it.
+func (w *Watcher) rescan(ctx context.Context, full bool) {
 	for _, d := range w.cfg.ScreenshotDirs {
+		if st, err := os.Stat(d); err == nil {
+			if !full && st.ModTime().Equal(w.dirMod[d]) {
+				continue
+			}
+			w.dirMod[d] = st.ModTime()
+		}
 		entries, err := os.ReadDir(d)
 		if err != nil {
 			if w.cfg.OnLog != nil && !w.readErrLogged {
@@ -279,6 +330,9 @@ func (w *Watcher) screenshot(ctx context.Context, path string) {
 				w.cfg.OnLog(fmt.Sprintf("crash while handling %s: %v\n%s", filepath.Base(path), r, debug.Stack()))
 			}
 		}()
+		if st, err := os.Lstat(path); err != nil || !st.Mode().IsRegular() {
+			return // only plain files (no links, devices or folders named like screenshots)
+		}
 		if err := WaitStable(ctx, path, 25*time.Millisecond, 75*time.Millisecond, 15*time.Second); err != nil {
 			if w.cfg.OnError != nil && ctx.Err() == nil {
 				w.cfg.OnError(errors.New(filepath.Base(path) + ": " + err.Error()))

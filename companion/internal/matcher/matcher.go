@@ -27,6 +27,9 @@ type Index struct {
 	mu    sync.Mutex
 	shots map[string]*Shot
 	keep  time.Duration
+	// Used, if set, reports screenshots attached to a post in an earlier run (state.json), so a
+	// restart never makes a screenshot free again.
+	Used func(path string) bool
 }
 
 // New creates an index that forgets shots older than keep.
@@ -112,6 +115,10 @@ func (x *Index) Find(at time.Time, tol time.Duration) string {
 	var cands []*Shot
 	for _, s := range x.shots {
 		if s.Decoded || s.Used {
+			continue
+		}
+		if x.Used != nil && x.Used(s.Path) {
+			s.Used = true
 			continue
 		}
 		d := s.Time.Sub(at)

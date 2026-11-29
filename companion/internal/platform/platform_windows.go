@@ -37,6 +37,7 @@ func SetAutoStart(on bool) error {
 	return k.SetStringValue(AppName, fmt.Sprintf(`"%s"`, exe))
 }
 
+//lint:ignore U1000 the handle is held (never closed) for the life of the process: that is the lock
 var mutex windows.Handle
 
 // SingleInstance returns false if another NAVTOK is already running (named mutex, no ports).

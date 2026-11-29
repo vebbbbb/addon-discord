@@ -438,7 +438,7 @@ func Build(e *event.Event, o Options) Message {
 		}
 		add := func(name, key string) {
 			if v := e.Get(key); v != "" {
-				em.Fields = append(em.Fields, EmbedField{Name: name, Value: v, Inline: true})
+				em.Fields = append(em.Fields, EmbedField{Name: name, Value: mdEscape(v), Inline: true})
 			}
 		}
 		add("Killing blows", "kb")
@@ -518,16 +518,15 @@ func Build(e *event.Event, o Options) Message {
 	if g := e.Get("group"); g != "" && (e.Type == "dungeon" || e.Type == "rare" || e.Type == "bg") {
 		em.Fields = append(em.Fields, EmbedField{Name: "Group", Value: mdEscape(g)})
 	}
+	// titles are built from game text (item, zone, quest, character names): escape markdown
+	em.Title = mdEscape(oneLine(em.Title))
 	if e.Test && e.Type != "test" {
 		em.Title = "[TEST] " + em.Title
 	}
 	if e.Late {
 		em.Title += " (late)"
 	}
-	if len(em.Title) > 256 {
-		em.Title = em.Title[:253] + "..."
-	}
-	author := e.Char
+	author := oneLine(e.Char)
 	if e.Realm != "" {
 		author += " - " + e.Realm
 	}
@@ -539,8 +538,7 @@ func Build(e *event.Event, o Options) Message {
 	em.Footer = &EmbedFooter{Text: "NAVTOK DISCORD"}
 	// A small grey line of plain text: Discord search reliably indexes message text (not embeds),
 	// so "Kjell death" or "Kjell need" finds the posts.
-	msg := Message{Content: "-# " + e.Char + " · " + SearchTag(e), Embeds: []Embed{em},
-		AllowedMentions: &AllowedMentions{Parse: []string{}}}
+	msg := Sanitize(Message{Content: "-# " + mdEscape(oneLine(e.Char)) + " · " + SearchTag(e), Embeds: []Embed{em}})
 	if o.HasImage {
 		msg.Embeds[0].Image = &EmbedImage{URL: "attachment://" + ImageName}
 		msg.Attachments = []Attachment{{ID: 0, Filename: ImageName}}

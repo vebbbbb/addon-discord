@@ -153,7 +153,7 @@ func TestRealTimeScreenshotPathUnder2s(t *testing.T) {
 	t0 := time.Now()
 	shot := screenshotWithEvent(t, e.shots, ev)
 	p := rec.wait(t, 1, 3*time.Second)[0]
-	if lat := p.at.Sub(t0); lat > 2*time.Second {
+	if lat := p.at.Sub(t0); lat > 2*time.Second && !raceEnabled {
 		t.Fatalf("latency %v", lat)
 	}
 	if p.msg.Embeds[0].Title != "Reached level 42!" || p.msg.Embeds[0].Color != discord.ClassColors["MAGE"] {
@@ -382,5 +382,37 @@ func TestTwoCharactersOneSecondApartAreTwoPosts(t *testing.T) {
 	chars := posts[0].msg.Content + posts[1].msg.Content
 	if !strings.Contains(chars, "Navtok") || !strings.Contains(chars, "Kjell") {
 		t.Fatal(chars)
+	}
+}
+
+// A post queued when NAVTOK stopped (crash, update) is sent at the next start, once, with its
+// screenshot; a screenshot used by a late post is never attached again after a restart.
+func TestQueuedPostSurvivesRestart(t *testing.T) {
+	e := newEnv(t)
+	ev := levelEvent(time.Now().Unix()-60, 7, 33)
+	shot := screenshotWithEvent(t, e.shots, ev)
+	st, _ := state.Open(e.dataDir)
+	st.AddPending(state.Pending{Event: *ev, Source: "barcode", ShotPath: shot})
+	_, rec, cancel := start(t, e, config.Defaults())
+	p := rec.wait(t, 1, 3*time.Second)[0]
+	if p.msg.Embeds[0].Title != "Reached level 33!" || len(p.img) == 0 {
+		t.Fatalf("%q img=%d", p.msg.Embeds[0].Title, len(p.img))
+	}
+	time.Sleep(200 * time.Millisecond)
+	cancel()
+	time.Sleep(100 * time.Millisecond)
+	st2, _ := state.Open(e.dataDir)
+	if left := st2.TakePending(time.Hour); len(left) != 0 {
+		t.Fatalf("pending not cleared: %d", len(left))
+	}
+	if !st2.Posted(ev) || !st2.ShotUsed(shot) {
+		t.Fatal("not recorded as posted / screenshot not marked used")
+	}
+	// next start: nothing again
+	_, rec2, cancel2 := start(t, e, config.Defaults())
+	defer cancel2()
+	time.Sleep(500 * time.Millisecond)
+	if rec2.count() != 0 {
+		t.Fatal("posted twice after restart")
 	}
 }

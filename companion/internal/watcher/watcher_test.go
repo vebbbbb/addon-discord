@@ -142,3 +142,28 @@ func TestRescanCatchesMissedNotifications(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+// WoW installed / first logged in after NAVTOK started: WTF\Account appears later.
+func TestAccountFolderCreatedLater(t *testing.T) {
+	root := t.TempDir()
+	shots, acc := filepath.Join(root, "Screenshots"), filepath.Join(root, "WTF", "Account")
+	got := make(chan string, 4)
+	w, err := New(Config{ScreenshotDirs: []string{shots}, AccountDirs: []string{acc}, RescanEvery: 10 * time.Millisecond,
+		Debounce: 20 * time.Millisecond, OnScreenshot: func(string) {}, OnSavedVars: func(p string) { got <- p }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.Run(ctx)
+	time.Sleep(50 * time.Millisecond)
+	sv := filepath.Join(acc, "ACC", "SavedVariables")
+	os.MkdirAll(sv, 0o755)
+	time.Sleep(time.Duration(FullRescanEvery*3) * 10 * time.Millisecond) // the folder check picks it up
+	os.WriteFile(filepath.Join(sv, SavedVarsFile), []byte("x"), 0o644)
+	select {
+	case <-got:
+	case <-time.After(3 * time.Second):
+		t.Fatal("SavedVariables in a later-created account folder not seen")
+	}
+}

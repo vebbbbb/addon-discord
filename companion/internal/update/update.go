@@ -4,6 +4,8 @@ package update
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -76,41 +78,120 @@ func parse(v string) [3]int {
 	return out
 }
 
-// Apply downloads the new exe next to the running one and swaps them (Windows allows renaming a
-// running executable). The new version runs on the next start.
-func Apply(ctx context.Context, c *http.Client, r *Release) error {
-	var url string
+// DownloadBase: release assets are only ever downloaded from
+// <DownloadBase>/<repo>/releases/download/... (GitHub redirects to its own download host over HTTPS).
+var DownloadBase = "https://github.com"
+
+// executable is the file Apply replaces (a variable for tests).
+var executable = os.Executable
+
+// SumsName is the checksum file every release carries (scripts/build.sh).
+const SumsName = "SHA256SUMS.txt"
+
+func assetURL(r *Release, name, repo string) (string, error) {
 	for _, a := range r.Assets {
-		if a.Name == AssetName {
-			url = a.URL
+		if a.Name == name {
+			if !strings.HasPrefix(a.URL, DownloadBase+"/"+repo+"/releases/download/") {
+				return "", fmt.Errorf("update: %s is not a download from the %s releases", name, repo)
+			}
+			return a.URL, nil
 		}
 	}
-	if url == "" {
-		return errors.New("update: release has no " + AssetName)
+	return "", errors.New("update: release has no " + name)
+}
+
+// httpsOnly refuses redirects to anything but HTTPS (and more than 5 hops).
+func httpsOnly(req *http.Request, via []*http.Request) error {
+	if req.URL.Scheme != "https" && !strings.HasPrefix(DownloadBase, "http://") {
+		return errors.New("update: refusing a redirect to " + req.URL.Scheme)
 	}
-	exe, err := os.Executable()
+	if len(via) >= 5 {
+		return errors.New("update: too many redirects")
+	}
+	return nil
+}
+
+func get(ctx context.Context, c *http.Client, url string) (*http.Response, error) {
+	cc := *c
+	cc.CheckRedirect = httpsOnly
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "NAVTOK-updater")
+	resp, err := cc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != 200 {
+		resp.Body.Close()
+		return nil, fmt.Errorf("update: download HTTP %d", resp.StatusCode)
+	}
+	return resp, nil
+}
+
+// expectedSum reads the SHA-256 of name from the release's SHA256SUMS.txt.
+func expectedSum(ctx context.Context, c *http.Client, r *Release, repo, name string) (string, error) {
+	url, err := assetURL(r, SumsName, repo)
+	if err != nil {
+		return "", err
+	}
+	resp, err := get(ctx, c, url)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 2 && strings.TrimPrefix(f[1], "*") == name && len(f[0]) == 64 {
+			return strings.ToLower(f[0]), nil
+		}
+	}
+	return "", errors.New("update: " + SumsName + " has no checksum for " + name)
+}
+
+// Apply downloads the release asset for this platform, checks its SHA-256 against the release's
+// SHA256SUMS.txt and only then swaps the executable (the old one is kept as .old and restored if
+// the swap fails). Nothing is replaced when any step fails.
+func Apply(ctx context.Context, c *http.Client, r *Release, repo string) error {
+	url, err := assetURL(r, AssetName, repo)
 	if err != nil {
 		return err
 	}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	resp, err := c.Do(req)
+	want, err := expectedSum(ctx, c, r, repo, AssetName)
+	if err != nil {
+		return err
+	}
+	exe, err := executable()
+	if err != nil {
+		return err
+	}
+	resp, err := get(ctx, c, url)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return fmt.Errorf("update: download HTTP %d", resp.StatusCode)
-	}
 	tmp := exe + ".new"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 	if err != nil {
 		return err
 	}
-	n, err := io.Copy(f, io.LimitReader(resp.Body, 100<<20))
-	f.Close()
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(resp.Body, 100<<20))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
 	if err != nil || n < 1<<20 {
 		os.Remove(tmp)
 		return fmt.Errorf("update: bad download (%d bytes): %v", n, err)
+	}
+	if got := hex.EncodeToString(h.Sum(nil)); got != want {
+		os.Remove(tmp)
+		return fmt.Errorf("update: checksum mismatch for %s (got %s, want %s); nothing was replaced", AssetName, got, want)
 	}
 	old := exe + ".old"
 	os.Remove(old)
@@ -143,5 +224,5 @@ func Check(ctx context.Context, repo, current string) (string, error) {
 	if !Newer(r.Tag, current) {
 		return "", nil
 	}
-	return r.Tag, Apply(ctx, c, r)
+	return r.Tag, Apply(ctx, c, r, repo)
 }

@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -18,8 +19,28 @@ import (
 
 var webhookRe = regexp.MustCompile(`^https://(?:(?:canary|ptb)\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/\d+/[\w-]+$`)
 
-// ValidURL checks the shape of a webhook URL.
+// ValidURL checks the shape of a webhook URL: https, discord.com or discordapp.com (also the
+// ptb./canary. client hosts), /api/webhooks/<id>/<token>.
 func ValidURL(u string) bool { return webhookRe.MatchString(strings.TrimSpace(u)) }
+
+var tokenRe = regexp.MustCompile(`(/api(?:/v\d+)?/webhooks/\d+/)[\w-]+`)
+
+// MaskURL hides the secret part of every webhook URL in s (the token after the ID), so URLs can
+// appear in logs and error messages: https://discord.com/api/webhooks/123/***.
+func MaskURL(s string) string { return tokenRe.ReplaceAllString(s, "${1}***") }
+
+// redact turns transport errors (which quote the full request URL, token included) into errors
+// without the URL.
+func redact(err error) error {
+	if err == nil {
+		return nil
+	}
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return fmt.Errorf("discord: %s webhook: %w", ue.Op, ue.Err)
+	}
+	return errors.New(MaskURL(err.Error()))
+}
 
 // RateLimitError means Discord answered 429; retry after After.
 type RateLimitError struct{ After time.Duration }
@@ -48,13 +69,17 @@ type Client struct {
 	blockedUntil time.Time
 	now          func() time.Time
 	sleep        func(context.Context, time.Duration) error
+	anyHost      bool // tests only: allow a local test server
 }
 
 // NewClient returns a client with sane timeouts.
 func NewClient(url string) *Client {
-	return &Client{URL: strings.TrimSpace(url), HTTP: &http.Client{Timeout: 30 * time.Second},
+	return &Client{URL: strings.TrimSpace(url), HTTP: &http.Client{Timeout: 30 * time.Second, CheckRedirect: noRedirect},
 		UserAgent: "NAVTOK-Discord (https://github.com/vebbbbb/addon-discord, 1.0)", now: time.Now, sleep: sleepCtx}
 }
+
+// noRedirect: the webhook is posted to exactly one URL; a redirect is never followed.
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
 	if d <= 0 {
@@ -82,12 +107,12 @@ func (c *Client) Validate(ctx context.Context) error {
 	req.Header.Set("User-Agent", c.UserAgent)
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return err
+		return redact(err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode != http.StatusOK {
-		return &PermanentError{Status: resp.StatusCode, Body: strings.TrimSpace(string(body))}
+		return &PermanentError{Status: resp.StatusCode, Body: MaskURL(strings.TrimSpace(string(body)))}
 	}
 	var w struct {
 		ID   string `json:"id"`
@@ -102,12 +127,15 @@ func (c *Client) Validate(ctx context.Context) error {
 // Post sends one message, optionally with a JPEG attachment. It waits out a known exhausted
 // rate-limit bucket first. Errors: *RateLimitError, *PermanentError or a transient error.
 func (c *Client) Post(ctx context.Context, msg Message, image []byte) error {
+	if !c.anyHost && !ValidURL(c.URL) {
+		return &PermanentError{Body: "not a Discord webhook URL (https://discord.com/api/webhooks/...)"}
+	}
 	if wait := c.blockedUntil.Sub(c.now()); wait > 0 {
 		if err := c.sleep(ctx, wait); err != nil {
 			return err
 		}
 	}
-	body, ctype, err := encode(msg, image)
+	body, ctype, err := encode(Sanitize(msg), image)
 	if err != nil {
 		return &PermanentError{Body: err.Error()}
 	}
@@ -119,7 +147,10 @@ func (c *Client) Post(ctx context.Context, msg Message, image []byte) error {
 	req.Header.Set("User-Agent", c.UserAgent)
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return err // transient (offline, DNS, timeout)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return redact(err) // transient (offline, DNS, timeout); never quote the URL (token)
 	}
 	defer resp.Body.Close()
 	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
@@ -132,7 +163,7 @@ func (c *Client) Post(ctx context.Context, msg Message, image []byte) error {
 	case resp.StatusCode >= 500:
 		return fmt.Errorf("discord: HTTP %d", resp.StatusCode)
 	default:
-		return &PermanentError{Status: resp.StatusCode, Body: strings.TrimSpace(string(respBody))}
+		return &PermanentError{Status: resp.StatusCode, Body: MaskURL(strings.TrimSpace(string(respBody)))}
 	}
 }
 

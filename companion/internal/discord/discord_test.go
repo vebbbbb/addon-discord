@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/vebbbbb/addon-discord/companion/internal/event"
 )
@@ -132,6 +133,7 @@ func TestPostMultipart(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := NewClient(srv.URL + "/api/webhooks/1/x")
+	c.anyHost = true
 	msg := Build(ev("level", nil), Options{HasImage: true})
 	if err := c.Post(context.Background(), msg, []byte("JPEGDATA")); err != nil {
 		t.Fatal(err)
@@ -154,6 +156,7 @@ func TestRateLimitHonoured(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := NewClient(srv.URL)
+	c.anyHost = true
 	err := c.Post(context.Background(), Message{Content: "x"}, nil)
 	var rl *RateLimitError
 	if !errors.As(err, &rl) || rl.After < 250*time.Millisecond || rl.After > time.Second {
@@ -184,6 +187,7 @@ func TestBucketHeadersDelayNextPost(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := NewClient(srv.URL)
+	c.anyHost = true
 	var slept time.Duration
 	c.sleep = func(_ context.Context, d time.Duration) error { slept = d; return nil }
 	c.Post(context.Background(), Message{Content: "a"}, nil)
@@ -409,4 +413,51 @@ func TestMergedLegacyPost(t *testing.T) {
 	if !strings.Contains(more.Description, "• Mining 225\n• Won [\\*Bold\\*] (Need)") {
 		t.Fatalf("%q", more.Description)
 	}
+}
+
+func TestSanitizeNoPingsAndLimits(t *testing.T) {
+	long := strings.Repeat("Ä", 5000)
+	e := ev("loot", map[string]string{"item": "@everyone " + long, "itemId": "1", "quality": "4", "more": strings.Repeat("x; ", 2000)})
+	e.Char = "@here\n# Big"
+	m := Build(e, Options{})
+	if m.AllowedMentions == nil || m.AllowedMentions.Parse == nil || len(m.AllowedMentions.Parse) != 0 {
+		t.Fatal("allowed_mentions must be parse: []")
+	}
+	js, _ := json.Marshal(m)
+	if !strings.Contains(string(js), `"allowed_mentions":{"parse":[]}`) {
+		t.Fatal(string(js))
+	}
+	em := m.Embeds[0]
+	if utf8.RuneCountInString(em.Title) > 256 || !utf8.ValidString(em.Title) || embedLen(em) > 6000 {
+		t.Fatalf("limits: title %d, total %d", utf8.RuneCountInString(em.Title), embedLen(em))
+	}
+	if strings.Contains(m.Content, "\n") || !strings.HasPrefix(m.Content, "-# @here # Big") {
+		t.Fatalf("content %q", m.Content)
+	}
+	// a message built elsewhere is made safe when sent
+	raw := Sanitize(Message{Content: "@everyone"})
+	if raw.AllowedMentions == nil {
+		t.Fatal("Sanitize must add allowed_mentions")
+	}
+	if MaskURL("Post \"https://discord.com/api/webhooks/123/abc-DEF_9?wait=true\": EOF") != "Post \"https://discord.com/api/webhooks/123/***?wait=true\": EOF" {
+		t.Fatal(MaskURL("https://discord.com/api/webhooks/123/abc-DEF_9"))
+	}
+}
+
+func TestTransportErrorsNeverContainTheToken(t *testing.T) {
+	c := NewClient("https://discord.com/api/webhooks/123/SECRETTOKEN")
+	c.HTTP.Transport = failingTransport{}
+	err := c.Post(context.Background(), Message{Content: "x"}, nil)
+	if err == nil || strings.Contains(err.Error(), "SECRETTOKEN") {
+		t.Fatalf("%v", err)
+	}
+	if c2 := NewClient("https://evil.example/api/webhooks/1/x"); !IsPermanent(c2.Post(context.Background(), Message{}, nil)) {
+		t.Fatal("a non-Discord host must be refused")
+	}
+}
+
+type failingTransport struct{}
+
+func (failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("dial tcp: no route to host")
 }

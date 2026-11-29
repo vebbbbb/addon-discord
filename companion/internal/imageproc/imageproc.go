@@ -3,6 +3,7 @@ package imageproc
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -14,15 +15,49 @@ import (
 	xdraw "golang.org/x/image/draw"
 )
 
-// Load decodes a jpg/png file.
+// Limits for files read from the Screenshots folder (untrusted input): a screenshot of an 8K
+// display is about 33 megapixels and a few MB; anything far bigger is refused before decoding
+// (decompression bombs: a tiny file that claims a huge picture).
+var (
+	MaxFileBytes  int64 = 64 << 20
+	MaxSide             = 16384
+	MaxMegapixels       = 80
+)
+
+// Load decodes a jpg/png file after checking its size and dimensions.
 func Load(path string) (image.Image, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() || st.Size() > MaxFileBytes {
+		return nil, fmt.Errorf("refused: not a plain file or larger than %d MB", MaxFileBytes>>20)
+	}
+	cfg, _, err := image.DecodeConfig(f)
+	if err != nil {
+		return nil, err
+	}
+	if err := CheckSize(cfg.Width, cfg.Height); err != nil {
+		return nil, err
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		return nil, err
+	}
 	img, _, err := image.Decode(f)
 	return img, err
+}
+
+// CheckSize refuses pictures with absurd dimensions.
+func CheckSize(w, h int) error {
+	if w <= 0 || h <= 0 || w > MaxSide || h > MaxSide || int64(w)*int64(h) > int64(MaxMegapixels)*1_000_000 {
+		return fmt.Errorf("refused: picture is %dx%d (limit %d px per side, %d MP)", w, h, MaxSide, MaxMegapixels)
+	}
+	return nil
 }
 
 // RemoveBarcode returns img without the barcode rectangle r.

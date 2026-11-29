@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,21 @@ type file struct {
 	AddonHash   string           `json:"addon_hash,omitempty"`
 	// Candidates: screenshots of dungeon boss kills kept for a later summary post.
 	Candidates map[string]Candidate `json:"candidates,omitempty"`
+	// Pending: posts queued but not confirmed by Discord yet. They survive a crash or restart and
+	// are queued again at start (the dedupe keys make sure nothing is posted twice).
+	Pending map[string]Pending `json:"pending,omitempty"`
+	// UsedShots: screenshots already attached to a late post (path -> unix time); never reused.
+	UsedShots map[string]int64 `json:"used_shots,omitempty"`
+}
+
+// Pending is a queued post: the event and where its picture comes from.
+type Pending struct {
+	Event    event.Event `json:"event"`
+	Source   string      `json:"source,omitempty"`
+	Late     bool        `json:"late,omitempty"`
+	ShotPath string      `json:"shot_path,omitempty"`
+	Rect     [4]int      `json:"rect,omitempty"` // barcode rectangle in the screenshot (zero = guess)
+	At       int64       `json:"at"`
 }
 
 // Candidate is a kept screenshot and where its barcode was.
@@ -127,12 +143,87 @@ func (s *Store) Release(e *event.Event) {
 	delete(s.claimed, e.Key())
 }
 
+// AddPending remembers a queued post until it is confirmed (MarkPosted) or dropped.
+func (s *Store) AddPending(p Pending) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.f.Pending == nil {
+		s.f.Pending = map[string]Pending{}
+	}
+	if p.At == 0 {
+		p.At = s.now().Unix()
+	}
+	s.f.Pending[p.Event.Key()] = p
+	return s.saveLocked()
+}
+
+// DropPending forgets a queued post (permanent failure).
+func (s *Store) DropPending(e *event.Event) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.f.Pending[e.Key()]; !ok {
+		return nil
+	}
+	delete(s.f.Pending, e.Key())
+	return s.saveLocked()
+}
+
+// TakePending returns the posts left over from the last run, oldest first, that are not older
+// than maxAge, and forgets the rest.
+func (s *Store) TakePending(maxAge time.Duration) []Pending {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cutoff := s.now().Add(-maxAge).Unix()
+	var out []Pending
+	for k, p := range s.f.Pending {
+		if p.At < cutoff || s.f.Posted[k] != 0 {
+			delete(s.f.Pending, k)
+			continue
+		}
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].At != out[j].At {
+			return out[i].At < out[j].At
+		}
+		return out[i].Event.Key() < out[j].Event.Key()
+	})
+	_ = s.saveLocked()
+	return out
+}
+
+// UseShot marks a screenshot as attached to a post; ShotUsed reports it.
+func (s *Store) UseShot(path string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.f.UsedShots == nil {
+		s.f.UsedShots = map[string]int64{}
+	}
+	now := s.now()
+	s.f.UsedShots[strings.ToLower(path)] = now.Unix()
+	cutoff := now.Add(-7 * 24 * time.Hour).Unix()
+	for k, t := range s.f.UsedShots {
+		if t < cutoff {
+			delete(s.f.UsedShots, k)
+		}
+	}
+	return s.saveLocked()
+}
+
+func (s *Store) ShotUsed(path string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ok := s.f.UsedShots[strings.ToLower(path)]
+	return ok
+}
+
 // MarkPosted records a successful post and saves state.json.
 func (s *Store) MarkPosted(e *event.Event, summary string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	delete(s.claimed, e.Key())
+	delete(s.f.Pending, e.Key())
 	s.f.Posted[e.Key()] = now.Unix()
 	s.f.LastPost, s.f.LastPostAt = summary, now.Unix()
 	cutoff := now.Add(-Retention).Unix()

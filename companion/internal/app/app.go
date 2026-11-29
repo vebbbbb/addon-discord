@@ -67,9 +67,11 @@ type App struct {
 
 // New creates an App. sender may be built with a DryRun poster.
 func New(cfg config.Config, st *state.Store, sender *discord.Sender, problems *notify.Problems, clients []wowdetect.Client) *App {
-	return &App{Cfg: cfg, State: st, Sender: sender, Problems: problems, Clients: clients,
+	a := &App{Cfg: cfg, State: st, Sender: sender, Problems: problems, Clients: clients,
 		Index: matcher.New(time.Duration(cfg.LateWindowHours+1) * time.Hour), now: time.Now,
 		position: "TOPRIGHT", blockPx: barcode.ModulePx}
+	a.Index.Used = st.ShotUsed
+	return a
 }
 
 func (a *App) screenshotDirs() []string {
@@ -106,6 +108,8 @@ func (a *App) Run(ctx context.Context) error {
 		return err
 	}
 	go a.Sender.Run(ctx)
+	// posts that were queued when NAVTOK stopped (crash, shutdown, update) go out first
+	a.resumePending()
 	go w.Run(ctx)
 	if a.Cfg.PlanBBandCapture {
 		go func() {
@@ -198,9 +202,10 @@ func (a *App) HandlePayload(p []byte, src event.Source, s *shot) {
 		return
 	}
 	var jpg []byte
+	candPath := ""
 	if e.Get("shotSeq") != "" {
 		// summary post: use the screenshot of the last boss kill, not the one taken on leaving
-		jpg, _ = a.candidateImage(e, nil)
+		jpg, candPath = a.candidateImage(e, nil)
 		s = nil
 	}
 	if s != nil {
@@ -210,20 +215,31 @@ func (a *App) HandlePayload(p []byte, src event.Source, s *shot) {
 			jpg = nil
 		}
 	}
-	path := ""
+	path := candPath
+	var rect image.Rectangle
 	start := a.now()
 	if s != nil {
-		path, start = s.path, s.start
+		path, rect, start = s.path, s.rect, s.start
 	}
-	a.enqueue(e, jpg, path, start)
+	a.enqueue(e, jpg, path, rect, start)
 }
 
-func (a *App) enqueue(e *event.Event, jpg []byte, shotPath string, start time.Time) {
+// enqueue queues a post and records it in state.json until Discord confirms it, so a crash or
+// restart never loses it (resumePending).
+func (a *App) enqueue(e *event.Event, jpg []byte, shotPath string, rect image.Rectangle, start time.Time) {
+	if e.Type != "test" { // the tray's connection test is not worth resuming
+		p := state.Pending{Event: *e, Source: string(e.Source), Late: e.Late, ShotPath: shotPath,
+			Rect: [4]int{rect.Min.X, rect.Min.Y, rect.Max.X, rect.Max.Y}}
+		if err := a.State.AddPending(p); err != nil {
+			logx.Printf("state: %v", err)
+		}
+	}
 	msg := discord.Build(e, discord.Options{WowheadBase: a.Cfg.WowheadBase, HasImage: len(jpg) > 0})
 	summary := discord.Summary(e)
 	a.Sender.Enqueue(&discord.Job{Event: e, Msg: msg, Image: jpg, Done: func(err error) {
 		if err != nil {
 			a.State.Release(e)
+			_ = a.State.DropPending(e)
 			logx.Printf("post %s failed permanently: %v", e.Key(), err)
 			var pe *discord.PermanentError
 			if errors.As(err, &pe) && (pe.Status == 401 || pe.Status == 403 || pe.Status == 404) {
@@ -235,6 +251,9 @@ func (a *App) enqueue(e *event.Event, jpg []byte, shotPath string, start time.Ti
 		a.Problems.Resolve(ProblemWebhook)
 		if err := a.State.MarkPosted(e, summary); err != nil {
 			logx.Printf("state: %v", err)
+		}
+		if shotPath != "" {
+			_ = a.State.UseShot(shotPath) // this picture is never attached to another post
 		}
 		logx.Printf("posted %s [%s] %q in %s (event age %ds)", e.Key(), e.Source, summary, logx.Since(start), a.now().Unix()-e.TS)
 		if a.Cfg.DeleteScreenshots && shotPath != "" {
@@ -305,7 +324,7 @@ func (a *App) HandleSavedVars(ctx context.Context, path string) {
 			jpg, shotPath = a.lateImage(at, e.ID)
 		}
 		logx.Printf("late event %s (%s), screenshot: %q", e.Key(), e.Type, filepath.Base(shotPath))
-		a.enqueue(e, jpg, shotPath, now)
+		a.enqueue(e, jpg, shotPath, image.Rectangle{}, now)
 	}
 	if recheck {
 		time.AfterFunc(SVGrace, func() {
@@ -313,6 +332,43 @@ func (a *App) HandleSavedVars(ctx context.Context, path string) {
 				a.HandleSavedVars(ctx, path)
 			}
 		})
+	}
+}
+
+// resumePending queues the posts that were not confirmed when NAVTOK last stopped. Their pictures
+// are prepared again from the screenshot files (state.json stores paths, not images).
+func (a *App) resumePending() {
+	list := a.State.TakePending(time.Duration(a.Cfg.LateWindowHours) * time.Hour)
+	if len(list) > 0 {
+		logx.Printf("resuming %d post(s) queued before NAVTOK stopped", len(list))
+	}
+	for _, p := range list {
+		e := p.Event
+		e.Source, e.Late = event.Source(p.Source), p.Late
+		if !a.State.Claim(&e) {
+			continue
+		}
+		var jpg []byte
+		if p.ShotPath != "" {
+			if img, err := imageproc.Load(p.ShotPath); err == nil {
+				rect := image.Rect(p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3])
+				if rect.Empty() {
+					if res, derr := barcode.Decode(img); derr == nil {
+						rect = res.Rect
+					} else {
+						rect = a.expectedRect(img.Bounds())
+					}
+				}
+				jpg, _, _ = imageproc.Process(img, rect, a.Cfg.BarcodeRemoval, a.Cfg.MaxImageWidth, a.Cfg.JPEGQuality)
+			} else {
+				logx.Printf("queued post %s: screenshot gone (%v), posting without it", e.Key(), err)
+			}
+		}
+		shotPath := p.ShotPath
+		if jpg == nil {
+			shotPath = ""
+		}
+		a.enqueue(&e, jpg, shotPath, image.Rect(p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]), a.now())
 	}
 }
 
