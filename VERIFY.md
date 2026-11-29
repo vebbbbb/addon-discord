@@ -295,6 +295,18 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
    C_CombatLog.IsCombatLogRestricted()`. If it prints `false`, exact killer names on deaths are
    possible in a later version.
 
+## 12. Merging, Need filter, errors
+
+1. Skill a profession to a legacy milestone (e.g. Enchanting 225): exactly ONE post, titled
+   "Legacy challenge: …" with "Legacy level N (+1)". If the level line is missing, the renown
+   event came more than 2.5 s after the achievement: run `/navtok probe on` and note the gap.
+2. Need on a Demonic Rune / Star Ruby / lockbox and win: no post. `/navtok probe loot` prints
+   `roll [id] = true, -- Name ...` for every item rolled on: paste Forever-only items into
+   Data/NeedIgnore.lua.
+3. Win a green recipe on Need: it posts. Win a green non-recipe: no post.
+4. `/navtok errors` after a play session: ideally "no errors recorded". Send any lines it shows.
+5. Leave a dungeon in combat (without the final boss): the popup appears when combat ends.
+
 ---
 
 ## Also worth a look

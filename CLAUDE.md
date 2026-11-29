@@ -19,7 +19,7 @@ webhook in real time (target: under 2 s), each with a screenshot.
   updates" in the tray (or `self_update` is on, off by default). No telemetry, no listening ports.
 * Shipping data (new final bosses): edit Data/Dungeons.lua, tag `vX.Y.Z`; CI publishes
   NAVTOK.exe; players click "Check for updates" (exe swap + restart, addon re-installed).
-* The companion writes only `%LOCALAPPDATA%\NAVTOK\{config.json,state.json,navtok.log}` and
+* The companion writes only `%LOCALAPPDATA%\NAVTOK\{config.json,state.json,navtok.log,navtok.log.1}` and
   `<client>\Interface\AddOns\NavtokDiscord\` (Linux: `~/.config/NAVTOK/` plus `navtok.lock`, and
   `~/.config/autostart/navtok.desktop` instead of the Run key).
 * Linux (`navtok-linux-amd64`): same code, no tray. First run in a terminal (stdin prompts), then
@@ -37,8 +37,10 @@ addon/NavtokDiscord/          the addon, exactly as installed (embedded into NAV
   Data/Dungeons.lua           final bosses (MAINTAINED BY HAND; ids via gen_data.py --encounters)
   Data/Legacy.lua             legacy challenges = achievements (GENERATED, same script)
   Data/ProfSpecs.lua          profession specializations -> spell IDs (MAINTAINED BY HAND)
+  Data/NeedIgnore.lua         Need wins never posted / always posted (MAINTAINED BY HAND)
   Core.lua                    namespace, DB, event dispatch (ns.On), ns.Emit, ring buffer
   Compat.lua                  ns.API: classic global if present, else the modern C_ API
+  Merge.lua                   ranks/merges the events of one merge window into one post
   Group.lua                   group coordination over addon messages (one post per group)
   Barcode.lua                 payload/frame/grid encoder + pixel-perfect drawing
   Screenshot.lua              queue, rate limit, chat hiding, barcode -> Screenshot() -> hide
@@ -69,8 +71,11 @@ companion/internal/
   tray       fyne.io/systray menu (Windows); icon
   notify     one notification per problem until resolved
   update     optional GitHub Releases self-update
-  logx       navtok.log capped at 1 MB
+  logx       navtok.log rotated at 1 MB (navtok.log.1), webhook tokens masked
 docs/barcode.md               barcode spec
+docs/forever-api.md           what an addon can read in Forever (modern client API mapping)
+REVIEW.md                     robustness / performance / security review and what changed
+.luacheckrc                   luacheck config: the exact list of WoW globals the addon may use
 VERIFY.md                     checklist for the Forever beta
 .github/workflows/ci.yml      tests, build, release on tag
 scripts/build.sh              cross-compiles NAVTOK.exe and zips the addon
@@ -81,6 +86,8 @@ scripts/gen_data.py           regenerates Data/Legacy.lua; --encounters lists bo
 
 ```
 game event -> notifier -> ns.Emit(type, data, {delay, priority})
+   -> merge window (1.5 s, +0.5 s per event, max 2.5 s; deaths/candidates/tests skip it)
+   -> Merge.Combine: highest rank is the post, implied events dropped, others -> "more" lines
    -> ring buffer (NavtokDiscordDB.chars["Name-Realm"].events, JSON lines, last 300)
    -> Screenshot queue (1 per minInterval=2 s; full queue drops oldest non-priority;
       level/dungeon/bg are priority and never dropped)
@@ -99,6 +106,12 @@ WoW writes WoWScrnShot_MMDDYY_HHMMSS.jpg
 plan B (plan_b_band_capture): bandcap polls a corner band at 10 Hz while WoW is the
 foreground window -> same decoder -> post without a picture.
 ```
+
+Every queued post is also in state.json `pending` until Discord confirms it; leftovers are
+queued again at start (`App.resumePending`). Screenshots attached to a post are recorded in
+`used_shots` and never attached again. Every message goes through `discord.Sanitize`
+(allowed_mentions parse [], Discord length limits); the client only posts to discord.com /
+discordapp.com webhooks and never logs the token (logx masks it too).
 
 Never posting twice comes from `state.Claim` (in memory, shared by every path) plus
 `state.MarkPosted` (persisted). Claims are released on permanent failure. Transient failures
@@ -122,14 +135,14 @@ SavedVariables JSON line (sorted keys), produced by `Core.lua` `ns.Emit`:
 
 | type | data fields | trigger | screenshot delay |
 |---|---|---|---|
-| loot | itemId, quality, count, item, roll, rollValue | CHAT_MSG_LOOT matched with patterns from LOOT_ITEM_SELF(_MULTIPLE); quality ≥ `lootMinQuality` (4); uncached → GET_ITEM_INFO_RECEIVED, 5 s timeout → link colour. **Need wins:** RollOnLoot(id, 1) hooked + LOOT_ROLL_NEED_SELF mark the item; LOOT_ROLL_YOU_WON posts it with roll=need (any quality ≥ `needMinQuality`, default 0), roll value from LOOT_ROLL_ROLLED_NEED; the following "You receive loot" is not posted again | 0 |
+| loot | itemId, quality, count, item, roll, rollValue | CHAT_MSG_LOOT matched with patterns from LOOT_ITEM_SELF(_MULTIPLE); quality ≥ `lootMinQuality` (4); uncached → GET_ITEM_INFO_RECEIVED, 5 s timeout → link colour. **Need wins:** RollOnLoot(id, 1) hooked + LOOT_ROLL_NEED_SELF mark the item; LOOT_ROLL_YOU_WON posts it with roll=need unless Data/NeedIgnore.lua lists it; recipes and NeedAllow items at any quality, others ≥ `needMinQuality` (default 3; old 0 migrated once), roll value from LOOT_ROLL_ROLLED_NEED; the following "You receive loot" is not posted again | 0 |
 | skill | skill, rank | CHAT_MSG_SKILL ~ SKILL_RANK_UP at 75/150/225/300 | 0 |
 | level | zone (+ top-level `level`) | PLAYER_LEVEL_UP | 0.5 s, priority |
 | reputation | faction, standing (5..8) | UPDATE_FACTION, standingID cached per faction in `char.rep`, posted on increase | 0 |
 | death | zone, subzone, killer? | PLAYER_DEAD (ignored for 3 s after login); killer = C_DeathRecap if present, else hostile target or last hostile target | 0 |
 | dungeon | encounterId, encounter, instance, bosses, duration, shotSeq | ENCOUNTER_END success: known final boss (`Data.FindFinalBoss`, Forever ids) posts at once. Any other boss kill emits a *candidate* (flag C, `candidate=true`): the companion stores its screenshot (state.json `candidates`, key `<char>#<seq>`) and never posts it. Leaving the instance ALIVE (`char.run`, persisted) with no known final asks via StaticPopup "Did you complete X?"; Yes emits a summary with `shotSeq` = last candidate's seq and the companion posts it with that screenshot. Leaving dead/ghost marks the run `away` (no popup); re-entering continues it; `/navtok done` asks manually | 0.5 s, priority |
 | bg | bg, result (win/loss/draw), duration, kb, hk, deaths, honor | UPDATE_BATTLEFIELD_STATUS/SCORE + GetBattlefieldWinner in a pvp instance; once per instance key (persisted in `char.bg.posted`) | ~1 s, priority |
-| legacy | achievementId, text, group | ACHIEVEMENT_EARNED for an id in `Data.Legacy` (localized name via GetAchievementInfo; single-zone "Explore X" steps only if `legacyZones`); fallback when the event does not exist: CHAT_MSG_SYSTEM matching `legacyPatterns` | 0 |
+| legacy | achievementId, text, group, llvl, lup | ACHIEVEMENT_EARNED for an id in `Data.Legacy` (localized name via GetAchievementInfo; single-zone "Explore X" steps only if `legacyZones`); fallback when the event does not exist: CHAT_MSG_SYSTEM matching `legacyPatterns` | 0 |
 | equip | itemId, quality, slot, item | EQUIP_BIND_CONFIRM / AUTOEQUIP_BIND_CONFIRM (BoE bind popup), then PLAYER_EQUIPMENT_CHANGED within 15 s with the same item; quality ≥ `equipMinQuality` (3); skipped when the item was posted as loot (need win / epic loot) in the last 24 h (`char.lootPosted`) | 0.3 s |
 | recipe | itemId, quality, item, learned | hooked UseContainerItem on a Recipe-class item (classID 9), then ERR_LEARN_RECIPE_S/ERR_LEARN_SPELL_S within 10 s (trainer recipes never match); quality ≥ `recipeMinQualityBy[subclass]` (Alchemy 6 / Enchanting 8: green) else `recipeMinQuality` (3, blue) | 0 |
 | quest | sub, questId, itemId, quality, stage, item, extra, quest | QUEST_COMPLETE snapshot (GetQuestID, GetTitleText, GetQuestItemLink reward/choice, GetQuestTagInfo); chosen reward via hooksecurefunc("GetQuestReward"); post after QUEST_TURNED_IN confirmed by LOOT_ITEM_PUSHED_SELF (5 s timeout, immediately when no item is expected). Highest priority wins: attunement (Data/Attunements.lua) > tier05 (Data/QuestRewards.lua Tier05) > epic (q>=4) > dungeon (q>=3, tag Dungeon/Raid, class can equip it per Data/ClassGear.lua; level is ignored) > allowlist (Data/QuestRewards.lua) | 0.3 s |
@@ -185,7 +198,15 @@ late posts a ` (late)` suffix.
   x/image, x/sys. Windows-only code lives in `_windows.go` files with a `_other.go` fallback, so
   `go test ./...` runs on Linux.
 * Never log or send user data anywhere but the webhook. The User-Agent is generic.
+* Errors: handlers, timers (`ns.After`) and hooks (`ns.Hook`) are protected; errors go to
+  `NavtokDiscordDB.errors` (`/navtok errors`). Frames with OnUpdate are hidden while idle (no
+  per-frame work); no periodic timers.
 * Tests:
-  * `luajit addon/tests/run.lua [filter]`, and again with `NAVTOK_FOREVER=1`
+  * `luajit addon/tests/run.lua [filter]`, and again with `NAVTOK_FOREVER=1`. Events wait in
+    the merge window: tests read them with `H.Events` (flushes) and use `H.Gap()` between
+    unrelated events.
+  * `luacheck addon/NavtokDiscord` (new WoW globals go into `.luacheckrc` read_globals)
+  * `staticcheck ./...`, `govulncheck ./...`, `go test -race -short ./...`, fuzz targets
+    `FuzzParseFrame`, `FuzzDecode` (barcode), `FuzzParsePayload` (event), `FuzzParse` (savedvars)
   * `go test ./...` (the barcode matrix takes about a minute; `-short` runs it at 8 px only)
   * `GOOS=windows go vet ./...` must pass.

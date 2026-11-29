@@ -40,7 +40,7 @@ Settings, state and log live in `~/.config/NAVTOK/`.
 | Event | When |
 |---|---|
 | Loot | you loot an epic (or better) item |
-| Need roll | you **win anything on a Need roll**: "Won [Item] (Need 87)" |
+| Need roll | you **win something on a Need roll**: "Won [Item] (Need 87)". Blue or better by default; recipes, patterns and plans always; never runes, essences, gems or lockboxes everyone needs (list in `Data/NeedIgnore.lua`) |
 | BoE equipped | you equip a Bind-on-Equip item (blue or better) |
 | Recipe | you learn a recipe/pattern/plan **from an item**: Alchemy and Enchanting from green, other professions from blue (trainer recipes are not posted) |
 | Quest reward | notable quest turn-ins: **attunements** (Onyxia, Molten Core), **Tier 0.5** upgrade stages, **epic** rewards, blue rewards from **dungeon/raid quests** that your class can equip, and a short allowlist (Carrot on a Stick, ...) |
@@ -58,6 +58,11 @@ Settings, state and log live in `~/.config/NAVTOK/`.
 | Battleground | a battleground ends: win or loss, duration, your kills, deaths and honor |
 | Legacy | you complete a legacy challenge (all 176 from the game data: Classes, Tradeskills, Dungeons, Raids, PvP, Adventure) |
 
+One action is one post: when several things happen together (Enchanting 225 completes the
+"Expert Enchanter" legacy challenge and raises your Legacy level), NAVTOK waits about 1.5 s and
+posts them as one message with one screenshot, for example "Legacy challenge: Expert Enchanter"
+with "Legacy level 7 (+1)" underneath.
+
 Chat is hidden for the one frame the screenshot is taken, so whispers never end up in Discord.
 
 **Groups:** the NAVTOK addons in a party/raid/battleground talk to each other, so a boss, a rare,
@@ -74,6 +79,7 @@ a dungeon summary, a battleground result or a world PvP fight is posted **once f
 | `/navtok` | status, what is posted, and the list of commands |
 | `/navtok settings` | window: switch post types on/off, minimum rarity, profession milestones, level interval |
 | `/navtok off <type>` / `on <type>` | e.g. `/navtok off rare` (types: loot, need, equip, recipe, level, skill, reputation, dungeon, bg, rare, legacy, quest, riding, dualspec, profspec, pvp) |
+| `/navtok errors` | the last errors NAVTOK caught (send these when something does not post) |
 | `/navtok set <name> <value>` | `loot epic`, `need green`, `boe rare`, `recipe green`, `skills 75,150,225,300`, `levels 5` |
 | `/navtok test <type>` | post a fake event (marked TEST). Types: loot, skill, level, reputation, death, dungeon, bg, legacy, rare, equip, recipe |
 | `/navtok position tl\|tr\|bl\|br` | move the barcode to another screen corner (default top-right) |

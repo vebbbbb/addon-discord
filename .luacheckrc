@@ -1,0 +1,34 @@
+-- luacheck config for the addon (CI: luacheck addon/NavtokDiscord).
+-- read_globals is the exact list of WoW API names NAVTOK uses: a typo in a global name fails CI.
+std = "lua51"
+max_line_length = 130
+globals = {
+  "NavtokDeathLines", "NavtokDiscordDB", "SLASH_NAVTOK1", "SlashCmdList", "StaticPopupDialogs",
+  "UISpecialFrames",
+}
+read_globals = {
+  "Ambiguate", "CLOSE", "COMBATLOG_HONORGAIN", "C_ChatInfo", "C_Container", "C_DeathRecap",
+  "C_Item", "C_LootHistory", "C_MajorFactions", "C_QuestLog", "C_Reputation", "C_SkillInfo",
+  "C_SpellBook", "C_Timer", "CreateFrame", "DEFAULT_CHAT_FRAME", "DUNGEON", "Enum",
+  "EnumerateFrames", "GetAchievementCategory", "GetAchievementInfo",
+  "GetBattlefieldInstanceRunTime", "GetBattlefieldScore", "GetBattlefieldStatus",
+  "GetBattlefieldWinner", "GetBuildInfo", "GetCVar", "GetCategoryInfo", "GetContainerItemInfo",
+  "GetContainerItemLink", "GetContainerNumSlots", "GetCursorInfo", "GetFactionInfo",
+  "GetInstanceInfo", "GetInventoryItemLink", "GetItemInfo", "GetItemInfoInstant",
+  "GetLootRollItemLink", "GetMaxBattlefieldID", "GetNumBattlefieldScores", "GetNumFactions",
+  "GetNumGroupMembers", "GetNumQuestChoices", "GetNumQuestRewards", "GetNumSkillLines",
+  "GetNumSpecGroups", "GetNumTalentGroups", "GetPVPLifetimeStats", "GetPVPRankInfo",
+  "GetPhysicalScreenSize", "GetQuestID", "GetQuestItemLink", "GetQuestReward", "GetQuestTagInfo",
+  "GetRealZoneText", "GetRealmName", "GetScreenHeight", "GetScreenWidth", "GetSkillLineInfo",
+  "GetStatistic", "GetSubZoneText", "GetTime", "GetTitleText", "InCombatLockdown",
+  "IsEquippableItem", "IsInGroup", "IsInInstance", "IsInRaid", "IsPlayerSpell", "IsSpellKnown",
+  "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "MAX_BATTLEFIELD_QUEUES", "NO", "NUM_BAG_SLOTS",
+  "NUM_CHAT_WINDOWS", "RAID", "RegisterAddonMessagePrefix", "RequestBattlefieldScoreData",
+  "RollOnLoot", "SKILL_RANK_UP", "Screenshot", "SendAddonMessage", "StaticPopup_Hide",
+  "StaticPopup_Show", "UIParent", "UnitCanAttack", "UnitClass", "UnitClassification", "UnitExists",
+  "UnitFactionGroup", "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsPlayer",
+  "UnitIsTapDenied", "UnitLevel", "UnitName", "UnitPVPRank", "WorldFrame", "YES", "YOU", "bit",
+  "date", "hooksecurefunc", "time",
+}
+files["addon/NavtokDiscord/Data/*.lua"] = { max_line_length = false }
+self = false -- notifier methods (N:Init, N:Test) need not use self

@@ -22,8 +22,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Install luajit
-        run: sudo apt-get update && sudo apt-get install -y luajit
+      - name: Install luajit and luacheck
+        run: sudo apt-get update && sudo apt-get install -y luajit lua-check
+      - name: Luacheck (addon; .luacheckrc lists every WoW global it may use)
+        run: luacheck --no-color addon/NavtokDiscord
       - name: Addon tests (luajit)
         run: luajit addon/tests/run.lua
       - name: Addon tests in Forever mode (classic globals removed)
@@ -36,8 +38,25 @@ jobs:
         run: |
           go vet ./...
           GOOS=windows go vet ./...
+      - name: Staticcheck (linux + windows)
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          "$(go env GOPATH)/bin/staticcheck" ./...
+          GOOS=windows "$(go env GOPATH)/bin/staticcheck" ./...
+      - name: Govulncheck (known vulnerabilities in Go and dependencies)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          "$(go env GOPATH)/bin/govulncheck" ./...
       - name: Go tests
         run: go test -count=1 ./...
+      - name: Go tests with the race detector
+        run: go test -race -short -count=1 ./...
+      - name: Fuzz untrusted-input parsers (20 s each)
+        run: |
+          go test -run XXX -fuzz '^FuzzParseFrame$' -fuzztime 20s ./companion/internal/barcode
+          go test -run XXX -fuzz '^FuzzDecode$' -fuzztime 20s ./companion/internal/barcode
+          go test -run XXX -fuzz '^FuzzParsePayload$' -fuzztime 20s ./companion/internal/event
+          go test -run XXX -fuzz '^FuzzParse$' -fuzztime 20s ./companion/internal/savedvars
 
   build:
     needs: test
