@@ -21,6 +21,7 @@ end
 -- Fresh world + fresh addon instance. opts.db pre-seeds NavtokDiscordDB (simulates SavedVariables).
 function H.Boot(opts)
   opts = opts or {}
+  if H.ns and W.Fire and not opts.noLogout then W.Fire("PLAYER_LOGOUT") end -- /reload or relog: the old session logs out
   W.Reset()
   if H.forever then W.ForeverMode() end
   if opts.setup then opts.setup(W) end
@@ -41,6 +42,7 @@ end
 
 -- Decodes the JSON lines of the ring buffer just enough for assertions (type/id/test fields).
 function H.Events(ns)
+  if ns.FlushMerge then ns.FlushMerge() end -- as if the merge window had passed
   local out = {}
   for _, line in ipairs(ns.char.events) do
     out[#out + 1] = {
@@ -64,6 +66,9 @@ end
 H.tests = {}
 H.failures = 0
 H.count = 0
+
+-- Time between unrelated events, longer than the merge window (Core.lua ns.MERGE).
+function H.Gap() W.Advance(3) end
 
 function H.test(name, fn) H.tests[#H.tests + 1] = { name = name, fn = fn } end
 

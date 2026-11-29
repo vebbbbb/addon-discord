@@ -44,7 +44,7 @@ H.test("options: set qualities, profession milestones and level interval", funct
   W.Fire("CHAT_MSG_SKILL", "Your skill in Mining has increased to 100.")
   H.eq(#H.EventsOfType(ns, "skill"), 1)
   run("set levels 5")
-  for lvl = 21, 30 do W.Fire("PLAYER_LEVEL_UP", lvl) end
+  for lvl = 21, 30 do W.Fire("PLAYER_LEVEL_UP", lvl) H.Gap() end
   W.Fire("PLAYER_LEVEL_UP", 60)
   local lv = H.EventsOfType(ns, "level")
   H.eq(#lv, 3, "25, 30 and max level 60")

@@ -8,6 +8,7 @@
 
 Json.lua
 Compat.lua
+Merge.lua
 Data\Classes.lua
 Data\Dungeons.lua
 Data\Legacy.lua

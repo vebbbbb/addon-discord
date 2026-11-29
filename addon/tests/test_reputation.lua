@@ -31,6 +31,7 @@ H.test("reputation: every tier Friendly..Exalted", function()
   for s = 5, 8 do
     W.factions[2].standingID = s
     W.Fire("UPDATE_FACTION")
+    H.Gap()
   end
   H.eq(#H.EventsOfType(ns, "reputation"), 4)
 end)

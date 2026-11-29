@@ -1,6 +1,6 @@
 H.test("core: ring buffer keeps last 300 events per character", function()
   local ns = H.Boot()
-  for i = 1, 310 do ns.Emit("skill", { skill = "S", rank = i }) end
+  for i = 1, 310 do ns.EmitNow("skill", { skill = "S", rank = i }) end
   local ev = H.Events(ns)
   H.eq(#ev, 300)
   H.contains(ev[1].raw, '"rank":11')
@@ -9,18 +9,18 @@ end)
 
 H.test("core: event ids are unique and seq survives reload", function()
   local ns = H.Boot()
-  local a = ns.Emit("skill", { skill = "A", rank = 75 })
-  local b = ns.Emit("skill", { skill = "B", rank = 75 })
+  local a = ns.EmitNow("skill", { skill = "A", rank = 75 })
+  local b = ns.EmitNow("skill", { skill = "B", rank = 75 })
   H.ok(a.id ~= b.id)
   local db = NavtokDiscordDB
   local ns2 = H.Boot({ db = db })
-  local c = ns2.Emit("skill", { skill = "C", rank = 75 })
+  local c = ns2.EmitNow("skill", { skill = "C", rank = 75 })
   H.eq(c.seq, b.seq + 1, "seq continues after /reload")
 end)
 
 H.test("core: event json contract", function()
   local ns = H.Boot()
-  ns.Emit("loot", { itemId = 19019, quality = 5, count = 1, item = "TF" })
+  ns.EmitNow("loot", { itemId = 19019, quality = 5, count = 1, item = "TF" })
   local raw = H.Events(ns)[1].raw
   for _, k in ipairs({ '"type":"loot"', '"char":"Testchar"', '"realm":"Testrealm"', '"class":"WARRIOR"',
     '"classId":1', '"level":20', '"test":false', '"data":{"count":1,"item":"TF","itemId":19019,"quality":5}' }) do

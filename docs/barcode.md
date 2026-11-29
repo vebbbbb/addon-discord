@@ -89,16 +89,20 @@ posted.
 | `D` | death | zone, subzone, killer, pvp (`1` = killed by a player / in a battleground), deathNo, pvpDeathNo, session (deaths this session), line (`<pool>:<index>` in Data/DeathLines.lua; the companion renders the text) | subzone, killer, zone |
 | `K` | dungeon | encounterId, encounter, instance, bosses, duration, shotSeq | instance, encounter |
 | `B` | bg | bg, result (`win`/`loss`/`draw`), duration (s), kb, hk, deaths, honor | bg |
-| `G` | legacy | achievementId, text, group | group, text |
+| `G` | legacy | achievementId, text, group, llvl (legacy level now), lup (levels gained with it) | group, text |
 | `E` | rare | npcId, classification, mobLevel, npc, zone, subzone | subzone, zone, npc |
 | `Q` | equip | itemId, quality, slot, item | item |
 | `P` | recipe | itemId, quality, item, learned | learned, item |
 | `U` | quest | sub (attunement/tier05/epic/dungeon/allowlist), questId, itemId, quality, stage, item, extra, quest | quest, extra, item |
 | `H` | pvp | sub (rank/hk/worldpvp/kill), count, rank, duration, shotSeq, zone, extra, group, victims | victims, zone, group, extra |
-| `M` | unlock | sub (riding/epicriding/dualspec), rank, skill | skill |
+| `M` | unlock | sub (riding/epicriding/dualspec/profspec/legacy), rank, skill, extra, from (previous legacy level) | extra, skill |
 
-If the payload is longer than 96 bytes, the free-text fields in the right-hand column are
-shortened in that order, never splitting a UTF-8 sequence. The character name is shortened only
+Every type ends with one more field, `more`: extra lines of events merged into this post
+(Merge.lua), separated by `"; "`. Trailing empty fields are left out of the payload; the decoder
+treats missing fields as empty.
+
+If the payload is longer than 96 bytes, `more` loses whole lines from the end first (legacy:
+after `group`); then the free-text fields in the right-hand column are shortened in that order, never splitting a UTF-8 sequence. The character name is shortened only
 as a last resort; the companion's dedupe treats a shortened name as a prefix match. The full
 text is always available in SavedVariables.
 

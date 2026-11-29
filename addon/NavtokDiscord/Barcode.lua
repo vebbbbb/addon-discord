@@ -20,30 +20,30 @@ B.TYPE_CODES = {
 
 -- Type specific payload fields, in order. Shared with the companion (internal/event/payload.go).
 B.FIELDS = {
-  loot       = { "itemId", "quality", "count", "item", "roll", "rollValue" },
-  skill      = { "skill", "rank" },
-  level      = { "zone" },
-  reputation = { "faction", "standing" },
-  death      = { "zone", "subzone", "killer", "pvp", "deathNo", "pvpDeathNo", "session", "line" },
-  dungeon    = { "encounterId", "encounter", "instance", "bosses", "duration", "shotSeq", "group" },
-  bg         = { "bg", "result", "duration", "kb", "hk", "deaths", "honor", "group" },
-  legacy     = { "achievementId", "text", "group" },
-  rare       = { "npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group" },
-  pvp        = { "sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims" },
-  equip      = { "itemId", "quality", "slot", "item" },
-  recipe     = { "itemId", "quality", "item", "learned" },
-  quest      = { "sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest" },
-  unlock     = { "sub", "rank", "skill", "extra" },
+  loot       = { "itemId", "quality", "count", "item", "roll", "rollValue", "more" },
+  skill      = { "skill", "rank", "more" },
+  level      = { "zone", "more" },
+  reputation = { "faction", "standing", "more" },
+  death      = { "zone", "subzone", "killer", "pvp", "deathNo", "pvpDeathNo", "session", "line", "more" },
+  dungeon    = { "encounterId", "encounter", "instance", "bosses", "duration", "shotSeq", "group", "more" },
+  bg         = { "bg", "result", "duration", "kb", "hk", "deaths", "honor", "group", "more" },
+  legacy     = { "achievementId", "text", "group", "llvl", "lup", "more" },
+  rare       = { "npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group", "more" },
+  pvp        = { "sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims", "more" },
+  equip      = { "itemId", "quality", "slot", "item", "more" },
+  recipe     = { "itemId", "quality", "item", "learned", "more" },
+  quest      = { "sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest", "more" },
+  unlock     = { "sub", "rank", "skill", "extra", "from", "more" },
 }
 
 -- Free-text fields that may be shortened (first entry is shortened first) to fit MAX_PAYLOAD.
 B.TRIM_ORDER = {
-  loot = { "item" }, skill = { "skill" }, level = { "zone" }, reputation = { "faction" },
-  death = { "subzone", "killer", "zone" }, dungeon = { "instance", "group", "encounter" },
-  bg = { "group", "bg" }, legacy = { "group", "text" }, rare = { "subzone", "group", "zone", "npc" },
-  pvp = { "victims", "zone", "group", "extra" },
-  equip = { "item" }, recipe = { "learned", "item" }, quest = { "quest", "extra", "item" },
-  unlock = { "extra", "skill" },
+  loot = { "more", "item" }, skill = { "more", "skill" }, level = { "more", "zone" }, reputation = { "more", "faction" },
+  death = { "more", "subzone", "killer", "zone" }, dungeon = { "more", "instance", "group", "encounter" },
+  bg = { "more", "group", "bg" }, legacy = { "group", "more", "text" }, rare = { "more", "subzone", "group", "zone", "npc" },
+  pvp = { "more", "victims", "zone", "group", "extra" },
+  equip = { "more", "item" }, recipe = { "more", "learned", "item" }, quest = { "more", "quest", "extra", "item" },
+  unlock = { "more", "extra", "skill" },
 }
 
 local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift
@@ -110,7 +110,9 @@ function B.EncodePayload(ev)
   local function build()
     local all = {}
     for i = 1, #header do all[#all + 1] = header[i] end
-    for i = 1, #values do all[#all + 1] = values[i] end
+    local last = #values
+    while last > 0 and values[last] == "" do last = last - 1 end -- trailing empty fields are left out
+    for i = 1, last do all[#all + 1] = values[i] end
     return table.concat(all, B.SEP)
   end
 
@@ -121,7 +123,17 @@ function B.EncodePayload(ev)
   for _, name in ipairs(B.TRIM_ORDER[ev.type] or {}) do
     local over = #s - B.MAX_PAYLOAD
     local i = index[name]
-    values[i] = B.Utf8Truncate(values[i], #values[i] - over)
+    if name == "more" then
+      -- extra lines ("a; b; c"): drop whole lines from the end rather than cutting one in half
+      local v = values[i]
+      while #v > 0 and #v > #values[i] - over do
+        local cut = v:match("^(.*); [^;]*$")
+        v = cut or ""
+      end
+      values[i] = v
+    else
+      values[i] = B.Utf8Truncate(values[i], #values[i] - over)
+    end
     s = build()
     if #s <= B.MAX_PAYLOAD then return s end
   end

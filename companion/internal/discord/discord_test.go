@@ -393,3 +393,20 @@ func TestDungeonSummaryEmbed(t *testing.T) {
 		t.Fatalf("%+v", em)
 	}
 }
+
+func TestMergedLegacyPost(t *testing.T) {
+	m := Build(ev("legacy", map[string]string{"achievementId": "62019", "text": "Expert Enchanter",
+		"group": "Tradeskills: Enchanting", "llvl": "7", "lup": "1"}), Options{})
+	em := m.Embeds[0]
+	if em.Title != "Legacy challenge: Expert Enchanter" || !strings.HasPrefix(em.Description, "**Legacy level 7** (+1)") {
+		t.Fatalf("%q %q", em.Title, em.Description)
+	}
+	lv := Build(ev("unlock", map[string]string{"sub": "legacy", "rank": "7", "from": "5"}), Options{}).Embeds[0]
+	if !strings.HasSuffix(lv.Description, "(+2)") {
+		t.Fatal(lv.Description)
+	}
+	more := Build(ev("level", map[string]string{"zone": "Elwynn", "more": "Mining 225; Won [*Bold*] (Need)"}), Options{}).Embeds[0]
+	if !strings.Contains(more.Description, "• Mining 225\n• Won [\\*Bold\\*] (Need)") {
+		t.Fatalf("%q", more.Description)
+	}
+}

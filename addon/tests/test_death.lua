@@ -84,8 +84,9 @@ H.test("session deaths: /reload or a quick relog keep the count; 30+ min offline
   local ns2 = H.Boot({ db = NavtokDiscordDB }) -- relog right away
   die(1)
   H.contains(H.EventsOfType(ns2, "death")[5].raw, '"session":5')
+  W.Fire("PLAYER_LOGOUT")
   NavtokDiscordDB.chars["Testchar-Testrealm"].lastSeen = time() - 4000 -- offline 30+ min (the fake clock restarts on boot)
-  local ns3 = H.Boot({ db = NavtokDiscordDB })
+  local ns3 = H.Boot({ db = NavtokDiscordDB, noLogout = true })
   die(1)
   local ev = H.EventsOfType(ns3, "death")
   H.contains(ev[#ev].raw, '"session":1')

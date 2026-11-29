@@ -380,6 +380,9 @@ func Build(e *event.Event, o Options) Message {
 		case "legacy":
 			em.Title = fmt.Sprintf("%s reached Legacy level %d!", e.Char, e.Int("rank"))
 			em.Description, em.Color = "WoW Forever legacy", colorAttune
+			if from := e.Int("from"); from > 0 && e.Int("rank") > from {
+				em.Description += fmt.Sprintf(" (+%d)", e.Int("rank")-from)
+			}
 		default:
 			em.Title, em.Description, em.Color = "Learned riding!", "First mount unlocked", colorWin
 		}
@@ -447,9 +450,18 @@ func Build(e *event.Event, o Options) Message {
 		}
 	case "legacy":
 		em.Title = "Legacy challenge: " + e.Get("text")
-		if g := e.Get("group"); g != "" {
-			em.Description = mdEscape(g)
+		var lines []string
+		if lv := e.Int("llvl"); lv > 0 {
+			l := fmt.Sprintf("**Legacy level %d**", lv)
+			if up := e.Int("lup"); up > 0 {
+				l += fmt.Sprintf(" (+%d)", up)
+			}
+			lines = append(lines, l)
 		}
+		if g := e.Get("group"); g != "" {
+			lines = append(lines, mdEscape(g))
+		}
+		em.Description = strings.Join(lines, "\n")
 		if id := e.Get("achievementId"); id != "" && id != "0" && wowhead != "" {
 			em.URL = wowhead + "/achievement=" + id
 		}
@@ -492,6 +504,16 @@ func Build(e *event.Event, o Options) Message {
 		em.Color = colorWin
 	default:
 		em.Title = titleCase(e.Type)
+	}
+	// events merged into this post (addon Merge.lua): one line each
+	if more := e.Get("more"); more != "" {
+		var b strings.Builder
+		for _, l := range strings.Split(more, "; ") {
+			if l = strings.TrimSpace(l); l != "" {
+				b.WriteString("\n• " + mdEscape(l))
+			}
+		}
+		em.Description = strings.TrimPrefix(em.Description+b.String(), "\n")
 	}
 	if g := e.Get("group"); g != "" && (e.Type == "dungeon" || e.Type == "rare" || e.Type == "bg") {
 		em.Fields = append(em.Fields, EmbedField{Name: "Group", Value: mdEscape(g)})

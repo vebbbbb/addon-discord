@@ -8,6 +8,7 @@ local function turnIn(q, choice, received)
   W.Fire("QUEST_TURNED_IN", q.id, 100, 0)
   W.quest = nil
   for _, l in ipairs(received or {}) do W.Fire("CHAT_MSG_LOOT", "You receive item: " .. l .. ".") end
+  W.Advance(6) -- confirmation timeout + merge window: the next quest is a separate post
 end
 
 local function boot() return H.Boot() end
@@ -89,10 +90,8 @@ H.test("quest: missing item message -> posted after the timeout; switch off work
   local epic = link(7001, "Epic Choice", "a335ee")
   W.items[7001] = { name = "Epic Choice", quality = 4 }
   SlashCmdList["NAVTOK"]("probe quest")
-  turnIn({ id = 9, title = "Silent", rewards = { epic } })
+  turnIn({ id = 9, title = "Silent", rewards = { epic } }) -- no item message; turnIn waits 6 s
   H.contains(table.concat(NavtokDiscordDB.probe, "\n"), 'quest 9 "Silent"')
-  H.eq(#H.EventsOfType(ns, "quest"), 0)
-  W.Advance(6)
   H.eq(#H.EventsOfType(ns, "quest"), 1)
   SlashCmdList["NAVTOK"]("off quest")
   turnIn({ id = 10, title = "Off", rewards = { epic } }, nil, { epic })

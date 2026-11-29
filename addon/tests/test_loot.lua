@@ -84,7 +84,9 @@ H.test("loot: anything won on Need posts once, with the roll; greed wins follow 
   W.Fire("CHAT_MSG_LOOT", "Need Roll - 87 for " .. boots .. " by Testchar")
   W.Fire("CHAT_MSG_LOOT", "Need Roll - 12 for " .. boots .. " by Someoneelse")
   W.Fire("CHAT_MSG_LOOT", "You won: " .. boots)
+  H.Gap()
   W.Fire("CHAT_MSG_LOOT", "You won: " .. recipe)
+  H.Gap()
   W.Fire("CHAT_MSG_LOOT", "You won: " .. epic)
   W.Fire("CHAT_MSG_LOOT", "You won: " .. greed)
   W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. epic .. ".") -- must not post a 2nd time

@@ -36,6 +36,7 @@ H.test("recipe: green Alchemy/Enchanting posts; other professions need blue", fu
   for slot = 1, 3 do
     UseContainerItem(0, slot)
     W.Fire("CHAT_MSG_SYSTEM", "You have learned how to create a new item: Thing" .. slot .. ".")
+    H.Gap()
   end
   local ev = H.EventsOfType(ns, "recipe")
   H.eq(#ev, 2)

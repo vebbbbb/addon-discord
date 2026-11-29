@@ -216,9 +216,9 @@ local function publicCopy(ev)
 end
 ns.PublicEvent = publicCopy
 
--- Creates an event, logs it to SavedVariables and queues its screenshot.
--- opts: delay (seconds before the screenshot), priority (never dropped), test (boolean),
---       candidate (screenshot is kept by the companion but not posted; see Notifiers/Dungeon.lua)
+-- Emit opts: delay (seconds before the screenshot), priority (never dropped), test (boolean),
+--   candidate (screenshot is kept by the companion but not posted; see Notifiers/Dungeon.lua),
+--   kind (settings name), noShot (log only).
 -- Is a post type switched on? kind is the settings name (loot/need/skill/...); deaths always are.
 function ns.IsEnabled(kind)
   if kind == "death" then return true end
@@ -226,11 +226,9 @@ function ns.IsEnabled(kind)
   return not en or en[kind] ~= false
 end
 
--- opts.kind: settings name when it differs from the event type (need wins are "loot" events).
-function ns.Emit(etype, data, opts)
+-- Creates the event, logs it to SavedVariables and queues its screenshot (no merging).
+local function emitNow(etype, data, opts)
   opts = opts or {}
-  if not ns.char then return nil end
-  if not opts.test and not ns.IsEnabled(opts.kind or etype) then return nil end
   ns.char.seq = (ns.char.seq or 0) + 1
   local ts = time()
   local ev = {
@@ -251,8 +249,62 @@ function ns.Emit(etype, data, opts)
   ns.Log(publicCopy(ev))
   ns.lastEvent = ev
   ns.Debug(("event %s %s"):format(etype, ev.id))
-  ns.Screenshot.Enqueue(ev, opts.delay or 0, opts.priority)
+  if not opts.noShot then ns.Screenshot.Enqueue(ev, opts.delay or 0, opts.priority) end
   return ev
+end
+ns.EmitNow = emitNow
+
+-------------------------------------------------------------------------------
+-- Merging: events that fire together (one action, e.g. Enchanting 225 = skill-up + legacy
+-- challenge + legacy level) become ONE post with ONE screenshot. Events wait MERGE.window
+-- seconds; each new event extends the wait by MERGE.extend, up to MERGE.max. The highest
+-- ranked event (Merge.lua) becomes the post; the others are dropped when implied or added as
+-- a short extra line ("more"). Deaths, candidates and test events are never delayed.
+-------------------------------------------------------------------------------
+ns.MERGE = { window = 1.5, extend = 0.5, max = 2.5 }
+ns.pending = nil
+
+function ns.FlushMerge(noShot)
+  local p = ns.pending
+  if not p then return end
+  ns.pending = nil
+  local etype, data, opts = ns.Merge.Combine(p.items)
+  if not etype then return end
+  opts.noShot = noShot or nil
+  opts.delay = math.max(0, (opts.delay or 0) - (GetTime() - p.first))
+  return emitNow(etype, data, opts)
+end
+
+local function scheduleFlush(p)
+  ns.After(math.max(0.05, p.deadline - GetTime()), function()
+    if ns.pending ~= p then return end
+    if GetTime() < p.deadline then return scheduleFlush(p) end
+    ns.FlushMerge()
+  end)
+end
+
+-- opts.kind: settings name when it differs from the event type (need wins are "loot" events).
+-- Returns the event (immediate) or the pending item (merged later); nil when switched off.
+function ns.Emit(etype, data, opts)
+  opts = opts or {}
+  if not ns.char then return nil end
+  if not opts.test and not ns.IsEnabled(opts.kind or etype) then return nil end
+  data = data or {}
+  if opts.test or opts.candidate or etype == "death" or not ns.Merge then
+    return emitNow(etype, data, opts)
+  end
+  local now = GetTime()
+  local item = { type = etype, data = data, opts = opts, at = now }
+  local p = ns.pending
+  if not p then
+    p = { items = {}, first = now, deadline = now + ns.MERGE.window }
+    ns.pending = p
+    scheduleFlush(p)
+  else
+    p.deadline = math.min(p.first + ns.MERGE.max, math.max(p.deadline, now + ns.MERGE.extend))
+  end
+  p.items[#p.items + 1] = item
+  return item
 end
 
 -- Called by Screenshot when the picture was taken: records the shot time for late matching.
@@ -288,6 +340,8 @@ ns.On("PLAYER_LOGIN", function()
     end
   end
   if ns.Probe and ns.db.probeEnabled then ns.Probe.SetEnabled(true, true) end
+  -- logging out while events wait for merging: log them (no screenshot possible any more)
+  ns.On("PLAYER_LOGOUT", function() ns.FlushMerge(true) end)
   -- after an update: say once that the new version is loaded (so a missing /reload is visible)
   if ns.db.loadedVersion ~= ns.VERSION then
     if ns.db.loadedVersion then ns.Print("updated to v" .. ns.VERSION .. " - the new version is active") end

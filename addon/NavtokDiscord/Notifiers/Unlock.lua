@@ -65,6 +65,7 @@ function N:ScanSpecs()
 end
 
 N.LEGACY_FACTION = 2802
+N.AFTER_CHALLENGE = 10 -- seconds: a level-up this soon after a challenge post is part of it
 function N:OnRenown(factionID, newLevel, oldLevel)
   if tonumber(factionID) ~= self.LEGACY_FACTION then return end
   newLevel = tonumber(newLevel)
@@ -72,7 +73,9 @@ function N:OnRenown(factionID, newLevel, oldLevel)
   local best = ns.char.legacyLevel or tonumber(oldLevel) or 0
   if newLevel <= best then return end
   ns.char.legacyLevel = newLevel
-  ns.Emit("unlock", { sub = "legacy", rank = newLevel }, { kind = "legacy", priority = true })
+  -- a challenge was just posted (it shows the current level): no separate level post
+  if ns.lastLegacyPostAt and GetTime() - ns.lastLegacyPostAt < self.AFTER_CHALLENGE then return end
+  ns.Emit("unlock", { sub = "legacy", rank = newLevel, from = best }, { kind = "legacy", priority = true })
 end
 
 function N:SeedRenown()

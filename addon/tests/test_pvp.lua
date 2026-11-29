@@ -103,7 +103,7 @@ end)
 
 H.test("pvp: a rank regained after decay does not post again", function()
   local ns = H.Boot({ setup = function(w) w.pvpRank = 7 end })
-  W.pvpRank = 8; W.Fire("PLAYER_PVP_RANK_CHANGED")
+  W.pvpRank = 8; W.Fire("PLAYER_PVP_RANK_CHANGED"); H.Gap()
   W.pvpRank = 7; W.Fire("PLAYER_PVP_RANK_CHANGED") -- decay
   W.pvpRank = 8; W.Fire("PLAYER_PVP_RANK_CHANGED") -- back up: not new
   W.pvpRank = 9; W.Fire("PLAYER_PVP_RANK_CHANGED") -- new best

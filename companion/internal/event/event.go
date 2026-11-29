@@ -63,20 +63,20 @@ var typeCodes = map[string]string{
 }
 
 var fields = map[string][]string{
-	"loot":       {"itemId", "quality", "count", "item", "roll", "rollValue"},
-	"skill":      {"skill", "rank"},
-	"level":      {"zone"},
-	"reputation": {"faction", "standing"},
-	"death":      {"zone", "subzone", "killer", "pvp", "deathNo", "pvpDeathNo", "session", "line"},
-	"dungeon":    {"encounterId", "encounter", "instance", "bosses", "duration", "shotSeq", "group"},
-	"bg":         {"bg", "result", "duration", "kb", "hk", "deaths", "honor", "group"},
-	"legacy":     {"achievementId", "text", "group"},
-	"rare":       {"npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group"},
-	"pvp":        {"sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims"},
-	"equip":      {"itemId", "quality", "slot", "item"},
-	"recipe":     {"itemId", "quality", "item", "learned"},
-	"quest":      {"sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest"},
-	"unlock":     {"sub", "rank", "skill", "extra"},
+	"loot":       {"itemId", "quality", "count", "item", "roll", "rollValue", "more"},
+	"skill":      {"skill", "rank", "more"},
+	"level":      {"zone", "more"},
+	"reputation": {"faction", "standing", "more"},
+	"death":      {"zone", "subzone", "killer", "pvp", "deathNo", "pvpDeathNo", "session", "line", "more"},
+	"dungeon":    {"encounterId", "encounter", "instance", "bosses", "duration", "shotSeq", "group", "more"},
+	"bg":         {"bg", "result", "duration", "kb", "hk", "deaths", "honor", "group", "more"},
+	"legacy":     {"achievementId", "text", "group", "llvl", "lup", "more"},
+	"rare":       {"npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group", "more"},
+	"pvp":        {"sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims", "more"},
+	"equip":      {"itemId", "quality", "slot", "item", "more"},
+	"recipe":     {"itemId", "quality", "item", "learned", "more"},
+	"quest":      {"sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest", "more"},
+	"unlock":     {"sub", "rank", "skill", "extra", "from", "more"},
 }
 
 // Fields returns the ordered payload fields of a type.
@@ -140,6 +140,9 @@ func EncodePayload(e *Event) []byte {
 		e.Char, strconv.Itoa(e.ClassID), strconv.Itoa(e.Level)}
 	for _, f := range fields[e.Type] {
 		parts = append(parts, e.Data[f])
+	}
+	for len(parts) > 7 && parts[len(parts)-1] == "" { // trailing empty fields are left out
+		parts = parts[:len(parts)-1]
 	}
 	return []byte(strings.Join(parts, sep))
 }

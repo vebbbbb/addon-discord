@@ -117,6 +117,9 @@ func writeJPEG(t *testing.T, path string, img image.Image) {
 
 func screenshotWithEvent(t *testing.T, dir string, e *event.Event) string {
 	img := scene()
+	// a mark that differs per event, so two screenshots never look the same
+	mark := color.RGBA{uint8(e.Level * 7), uint8(len(e.Char) * 20), uint8(e.Seq * 30), 255}
+	draw.Draw(img, image.Rect(1000, 600, 1400, 900), &image.Uniform{mark}, image.Point{}, draw.Src)
 	g, _ := barcode.Encode(event.EncodePayload(e))
 	code := barcode.Render(g, 8, barcode.Quiet)
 	draw.Draw(img, code.Bounds().Add(image.Pt(2560-code.Bounds().Dx(), 0)), code, image.Point{}, draw.Src)
@@ -354,5 +357,30 @@ func TestDungeonSummaryLateFromSavedVars(t *testing.T) {
 	}
 	if p[0].msg.Embeds[0].Title != "Blackmaw Hold: 1 boss defeated (late)" || p[0].img == nil || avgRed(t, p[0].img) < 150 {
 		t.Fatalf("late summary %q img=%v", p[0].msg.Embeds[0].Title, p[0].img != nil)
+	}
+}
+
+// Two players' events one second apart are never merged: two posts, each with its own picture.
+func TestTwoCharactersOneSecondApartAreTwoPosts(t *testing.T) {
+	e := newEnv(t)
+	_, rec, cancel := start(t, e, config.Defaults())
+	defer cancel()
+	now := time.Now().Unix()
+	a := levelEvent(now, 1, 30)
+	b := levelEvent(now+1, 1, 31)
+	b.Char, b.ID = "Kjell", fmt.Sprintf("%d.%d", b.TS, b.Seq)
+	screenshotWithEvent(t, e.shots, a)
+	screenshotWithEvent(t, e.shots, b)
+	posts := rec.wait(t, 2, 5*time.Second)
+	time.Sleep(300 * time.Millisecond)
+	if rec.count() != 2 {
+		t.Fatalf("%d posts", rec.count())
+	}
+	if bytes.Equal(posts[0].img, posts[1].img) || len(posts[0].img) == 0 {
+		t.Fatal("same image posted twice")
+	}
+	chars := posts[0].msg.Content + posts[1].msg.Content
+	if !strings.Contains(chars, "Navtok") || !strings.Contains(chars, "Kjell") {
+		t.Fatal(chars)
 	}
 }
