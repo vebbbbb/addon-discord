@@ -12,9 +12,17 @@ A full pass over the addon and the companion. Each finding says what was wrong a
 | Companion performance | 1 | 1 |
 | Addon robustness / taint | 6 | 6 |
 | Addon idle cost / SavedVariables | 3 | 3 |
-| Tooling | 4 | 4 |
+| Tooling / build | 5 | 5 |
 
-The most important fix: **the webhook token could end up in `navtok.log`**. When Discord was
+The two most important fixes:
+
+* **Released builds used an outdated Go with 17 known vulnerabilities.** CI built NAVTOK.exe with
+  Go 1.26.0 (from `go.mod`). govulncheck found 17 standard-library vulnerabilities reachable from
+  NAVTOK's code: TLS, certificate checks, the HTTP client, URL parsing and more, fixed in Go
+  1.26.1–1.26.11. CI now always builds with the newest 1.26 patch release
+  (`go-version: 1.26.x`, `check-latest`), and govulncheck fails the build if this happens again.
+  **The next release is the first one built with the fixed Go.**
+* **The webhook token could end up in `navtok.log`**. When Discord was
 unreachable, the retry log line quoted Go's transport error, which contains the full request URL
 (`Post "https://discord.com/api/webhooks/<id>/<token>?wait=true": dial tcp …`). People send
 that log file around when asking for help.
@@ -224,4 +232,5 @@ Results here:
 - race detector: clean;
 - addon tests: 128, all passing in classic and Forever mode.
 
-govulncheck cannot reach vuln.go.dev from this sandbox, so its first result comes from CI.
+- govulncheck in CI: 17 findings with Go 1.26.0 (see the top of this file); "No vulnerabilities
+  found" with the newest Go 1.26 patch release.
