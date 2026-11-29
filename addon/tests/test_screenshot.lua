@@ -113,3 +113,27 @@ H.test("screenshot: chat addon windows are hidden too (ScrollingMessageFrame, *c
   H.eq(seen.other, 1, "unrelated frame untouched")
   H.eq(addon:GetAlpha(), 1, "restored afterwards")
 end)
+
+H.test("screenshot: forbidden frames (nameplates) are never touched and never cost the picture", function()
+  local ns = boot()
+  local touched = false
+  local plate = CreateFrame("Frame", "NamePlate1ChatLike", UIParent) -- would match "chat"
+  plate.IsForbidden = function() return true end
+  plate.GetName = function() touched = true error("forbidden") end
+  plate.GetObjectType = function() touched = true error("forbidden") end
+  plate.SetAlpha = function() touched = true error("forbidden") end
+  ns.EmitNow("loot", { itemId = 1 })
+  W.Frame(); W.Frame(); W.Frame()
+  H.eq(touched, false, "forbidden frame not touched")
+  H.eq(#W.screenshots, 1, "screenshot taken")
+end)
+
+H.test("screenshot: a failure while hiding the chat still takes the picture", function()
+  local ns = boot()
+  local box = CreateFrame("ScrollingMessageFrame", nil, UIParent)
+  box.GetAlpha = function() error("boom") end
+  ns.settings.hideChat = true
+  ns.EmitNow("loot", { itemId = 1 })
+  W.Frame(); W.Frame(); W.Frame()
+  H.eq(#W.screenshots, 1, "screenshot taken")
+end)

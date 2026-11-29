@@ -30,6 +30,15 @@ local CHAT_EXTRA = {
 -- "chat", plus names listed in settings.hideFrames. The frame scan is cached for a minute.
 local scanned, scannedAt = {}, -1000
 
+-- Forbidden frames (nameplates in instances, some secure Blizzard frames) raise an error on any
+-- method call from addon code, except IsForbidden itself, and the client then shows "NavtokDiscord
+-- has been blocked from an action only available to the Blizzard UI". Never touch them.
+local function forbidden(f)
+  if not f.IsForbidden then return false end
+  local ok, res = pcall(f.IsForbidden, f)
+  return not ok or res and true or false
+end
+
 local function scanChatLike()
   if not EnumerateFrames then return {} end
   if GetTime() - scannedAt < 60 or (InCombatLockdown and InCombatLockdown() and scannedAt > -1000) then
@@ -40,11 +49,14 @@ local function scanChatLike()
   local guard = 0
   while f and guard < 50000 do
     guard = guard + 1
-    local ok, otype = pcall(f.GetObjectType, f)
-    local name = f.GetName and f:GetName()
-    local chatName = type(name) == "string" and name:lower():find("chat", 1, true)
-    if (ok and otype == "ScrollingMessageFrame") or chatName then
-      if name ~= "NavtokDiscordBarcode" then scanned[#scanned + 1] = f end
+    if not forbidden(f) then
+      local ok, otype = pcall(f.GetObjectType, f)
+      local okName, name = pcall(function() return f.GetName and f:GetName() end)
+      if not okName then name = nil end
+      local chatName = type(name) == "string" and name:lower():find("chat", 1, true)
+      if (ok and otype == "ScrollingMessageFrame") or chatName then
+        if name ~= "NavtokDiscordBarcode" then scanned[#scanned + 1] = f end
+      end
     end
     f = EnumerateFrames(f)
   end
@@ -79,7 +91,7 @@ function S.HideChat()
   local combat = inCombat()
   for _, f in ipairs(chatFrames()) do
     local protected = combat and f.IsProtected and f:IsProtected()
-    if f.GetAlpha and f.SetAlpha and chatSaved[f] == nil and not protected then
+    if f.GetAlpha and f.SetAlpha and chatSaved[f] == nil and not protected and not forbidden(f) then
       local ok, a = pcall(f.GetAlpha, f)
       if ok and pcall(f.SetAlpha, f, 0) then chatSaved[f] = a end
     end
@@ -136,8 +148,13 @@ S.Finish = finish
 local function startCapture(item)
   current = item
   local ev = item.ev
+  -- hiding the chat is cosmetic: if it fails the picture is still taken (a post with chat
+  -- visible beats a post that is lost)
+  if settings().hideChat then
+    local okHide, errHide = pcall(S.HideChat)
+    if not okHide then ns.Error("hidechat", errHide) end
+  end
   local ok, err = pcall(function()
-    if settings().hideChat then S.HideChat() end
     ns.Barcode.Show(ns.Barcode.GridForEvent(ev))
   end)
   if not ok then
