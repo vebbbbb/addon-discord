@@ -56,7 +56,9 @@ function N:LifetimeHK()
   end
 end
 
-function N:CheckHK()
+-- silent (the login check): milestones reached are recorded, never posted. They are reached in
+-- play and posted live; a cache from a session that was never saved (crash) must not repost them.
+function N:CheckHK(silent)
   local hk = self:LifetimeHK()
   if not hk then return end
   local c = ns.char
@@ -71,8 +73,8 @@ function N:CheckHK()
   local old = c.lifetimeHK
   if old and hk <= old then return end -- the stored count only goes up
   c.lifetimeHK = hk
-  if not old then
-    -- first sighting: milestones already behind us count as posted
+  if not old or silent then
+    -- first sighting / login: milestones already behind us count as posted
     for _, m in ipairs(N.HK_MILESTONES) do if hk >= m then c.hkPosted[m] = true end end
     return
   end
@@ -158,8 +160,8 @@ function N:OnHonor(msg)
 end
 
 function N:Init()
-  self:CheckRank()
-  self:CheckHK()
+  self:CheckRank() -- rank-ups happen at the weekly reset while offline: a login rank-up is real
+  self:CheckHK(true)
   ns.On("PLAYER_PVP_RANK_CHANGED", function() N:CheckRank() end)
   ns.On("PLAYER_PVP_KILLS_CHANGED", function() N:CheckHK() end)
   ns.On("PLAYER_ENTERING_WORLD", function() N:CheckRank() end)

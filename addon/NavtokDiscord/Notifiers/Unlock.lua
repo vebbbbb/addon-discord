@@ -23,9 +23,9 @@ function N.IsRiding(name)
   return false
 end
 
-function N:ScanRiding()
+function N:ScanRiding(silent)
   local cache = ns.char.riding
-  local seeding = not ns.char.ridingSeeded
+  local seeding = silent or not ns.char.ridingSeeded
   for i = 1, ns.API.NumSkillLines() do
     local name, isHeader, rank = ns.API.SkillLine(i)
     if name and not isHeader and N.IsRiding(name) and rank then
@@ -44,9 +44,9 @@ function N:ScanRiding()
   ns.char.ridingSeeded = true
 end
 
-function N:ScanSpecs()
+function N:ScanSpecs(silent)
   local known = ns.char.profspecs
-  local seeding = not ns.char.profspecsSeeded
+  local seeding = silent or not ns.char.profspecsSeeded
   for _, spec in ipairs(ns.Data.ProfSpecs or {}) do
     if not known[spec.title] then
       for _, id in ipairs(spec.spells or {}) do
@@ -111,10 +111,10 @@ end
 
 function N:Init()
   ns.char.riding = ns.char.riding or {}
-  self:ScanRiding()
+  self:ScanRiding(true) -- login scans only record (learned in play = posted live)
   self:CheckDualSpec() -- seeds: a character that already has dual spec is never posted
   ns.char.profspecs = ns.char.profspecs or {}
-  self:ScanSpecs()
+  self:ScanSpecs(true)
   self:SeedRenown()
   for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB" }) do
     ns.On(e, function() N:ScanSpecs() end)

@@ -120,3 +120,17 @@ H.test("pvp: upgrading from a version without the posted list does not repost 10
   W.Fire("PLAYER_PVP_KILLS_CHANGED")
   H.eq(#H.EventsOfType(ns, "pvp"), 0)
 end)
+
+H.test("pvp: after a session that was never saved (crash), the login check does not repost", function()
+  local ns = H.Boot({ setup = function(w) w.stats[588] = "95" end })
+  local db = NavtokDiscordDB -- saved with 95 HKs; the 100 milestone was posted live, then WoW crashed
+  local ns2 = H.Boot({ db = db, noLogout = true, setup = function(w)
+    w.stats[588] = "103"
+    w.skills = { { name = "Riding", rank = 75 } }
+  end })
+  H.eq(#H.EventsOfType(ns2, "pvp"), 0, "no HK repost")
+  H.eq(#H.EventsOfType(ns2, "unlock"), 0, "no riding repost")
+  W.stats[588] = "250"
+  W.Fire("PLAYER_PVP_KILLS_CHANGED")
+  H.eq(#H.EventsOfType(ns2, "pvp"), 1, "a milestone reached in play still posts")
+end)
