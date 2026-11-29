@@ -49,6 +49,11 @@ function N:Ask(run)
   if not run or run.done or run.posted or (run.bosses or 0) == 0 or not run.lastSeq then return end
   if not ns.IsEnabled("dungeon") then return end
   if ns.Group.IsDone(summaryKey(run), N.SUMMARY_TTL) then return end -- a group member already posted
+  if InCombatLockdown and InCombatLockdown() then
+    -- never open a dialog during combat: ask as soon as combat ends
+    N.askAfterCombat = run
+    return
+  end
   if not (StaticPopupDialogs and StaticPopup_Show) then
     ns.Print(run.instance .. ": " .. run.bosses .. " bosses. Type /navtok done to post it.")
     N.pending = run
@@ -103,7 +108,7 @@ function N:Zone()
   end
 end
 
-function N:Handle(encounterID, encounterName, difficultyID, groupSize, success)
+function N:Handle(encounterID, encounterName, _difficultyID, _groupSize, success)
   if tonumber(success) ~= 1 and success ~= true then return end
   self:Zone()
   local run = self:Run()
@@ -142,6 +147,11 @@ function N:Init()
     end
   end)
   ns.On("ENCOUNTER_END", function(_, ...) N:Handle(...) end)
+  ns.On("PLAYER_REGEN_ENABLED", function()
+    local run = N.askAfterCombat
+    N.askAfterCombat = nil
+    if run then N:Ask(run) end
+  end)
   ns.On("PLAYER_ENTERING_WORLD", function() N:Zone() end)
   ns.On("ZONE_CHANGED_NEW_AREA", function() N:Zone() end)
   self:Zone()

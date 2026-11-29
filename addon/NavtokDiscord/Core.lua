@@ -5,6 +5,7 @@ ns.ADDON = ADDON
 ns.VERSION = "1.1.0"
 ns.MAX_EVENTS = 300
 ns.MAX_PROBE = 1000
+ns.MAX_ERRORS = 50       -- NavtokDiscordDB.errors: last errors caught in handlers (/navtok errors)
 
 ns.Data = ns.Data or {}
 ns.notifiers = {}
@@ -31,7 +32,8 @@ local DEFAULTS = {
   recipeMinQuality = 3,    -- recipes learned from an item: 3 = blue or better ...
   recipeMinQualityBy = { [6] = 2, [8] = 2 }, -- ... except Alchemy (6) and Enchanting (8): green
   lootMinQuality = 4,      -- 4 = epic
-  needMinQuality = 0,      -- items won on a Need roll: 0 = everything (2 = green or better)
+  needMinQuality = 3,      -- items won on a Need roll: 3 = rare (blue) or better; recipes and
+                           -- Data/NeedIgnore.lua NeedAllow items always, NeedIgnore items never
   skillMilestones = { 75, 150, 225, 300 },
   legacyZones = true,      -- also post single-zone "Explore <zone>" legacy steps
   legacyPatterns = { "[Ll]egacy.-[Cc]omplete", "[Cc]omplete.-[Ll]egacy" }, -- fallback only
@@ -52,13 +54,47 @@ function ns.Debug(msg)
   if ns.settings and ns.settings.debug then ns.Print("|cff999999" .. tostring(msg) .. "|r") end
 end
 
+-- An error caught in a handler, timer or hook: kept in a small buffer (NavtokDiscordDB.errors,
+-- /navtok errors) instead of a Lua error popup; one failing notifier never stops the others.
+function ns.Error(where, err)
+  local line = (date and date("%Y-%m-%d %H:%M:%S") or tostring(time())) .. " " .. tostring(where) .. ": " ..
+    tostring(err):sub(1, 300)
+  local buf = ns.db and ns.db.errors
+  if buf then
+    buf[#buf + 1] = line
+    while #buf > ns.MAX_ERRORS do table.remove(buf, 1) end
+  end
+  ns.Debug("error " .. line)
+end
+
+-- Runs fn protected; errors go to ns.Error.
+function ns.Safe(where, fn, ...)
+  local ok, err = pcall(fn, ...)
+  if not ok then ns.Error(where, err) end
+  return ok
+end
+
+-- hooksecurefunc with a protected callback (post-hooks never taint the hooked function).
+function ns.Hook(a, b, c)
+  if not hooksecurefunc then return end
+  if type(a) == "table" then
+    if type(a[b]) ~= "function" then return end
+    hooksecurefunc(a, b, function(...) ns.Safe("hook " .. b, c, ...) end)
+  else
+    if type(_G[a]) ~= "function" then return end
+    hooksecurefunc(a, function(...) ns.Safe("hook " .. a, b, ...) end)
+  end
+end
+
 -------------------------------------------------------------------------------
 -- Timers (C_Timer when present, OnUpdate fallback otherwise)
 -------------------------------------------------------------------------------
+-- The fallback timer frame is only shown (its OnUpdate only runs) while timers are pending.
 local timerFrame = CreateFrame("Frame")
 local pendingTimers = {}
-timerFrame:SetScript("OnUpdate", function()
-  if #pendingTimers == 0 then return end
+timerFrame:Hide()
+timerFrame:SetScript("OnUpdate", function(self)
+  if #pendingTimers == 0 then self:Hide() return end
   local now = GetTime()
   local due = {}
   for i = #pendingTimers, 1, -1 do
@@ -68,17 +104,16 @@ timerFrame:SetScript("OnUpdate", function()
       due[#due + 1] = t
     end
   end
-  for i = #due, 1, -1 do
-    local ok, err = pcall(due[i].fn)
-    if not ok then ns.Debug("timer error: " .. tostring(err)) end
-  end
+  for i = #due, 1, -1 do ns.Safe("timer", due[i].fn) end
 end)
 
 function ns.After(delay, fn)
+  local safe = function() ns.Safe("timer", fn) end
   if C_Timer and C_Timer.After then
-    C_Timer.After(delay, fn)
+    C_Timer.After(delay, safe)
   else
     pendingTimers[#pendingTimers + 1] = { at = GetTime() + delay, fn = fn }
+    timerFrame:Show()
   end
 end
 
@@ -107,7 +142,7 @@ function ns.Dispatch(event, ...)
   if not list then return end
   for _, fn in ipairs(list) do
     local ok, err = pcall(fn, event, ...)
-    if not ok then ns.Debug("error in " .. event .. ": " .. tostring(err)) end
+    if not ok then ns.Error(event, err) end
   end
 end
 
@@ -170,8 +205,14 @@ local function InitDB()
   db.version = 1
   db.addonVersion = ns.VERSION
   db.settings = ns.CopyDefaults(db.settings or {}, DEFAULTS)
+  -- settings migrations (db.settingsVersion): 2 = Need wins default to blue+ (was: everything)
+  if (db.settingsVersion or 1) < 2 then
+    if db.settings.needMinQuality == 0 then db.settings.needMinQuality = 3 end
+    db.settingsVersion = 2
+  end
   db.chars = db.chars or {}
   db.probe = db.probe or {}
+  db.errors = db.errors or {}
   ns.db = db
   ns.settings = db.settings
 end
@@ -336,7 +377,7 @@ ns.On("PLAYER_LOGIN", function()
     local n = ns.notifiers[etype]
     if n.Init then
       local ok, err = pcall(n.Init, n)
-      if not ok then ns.Debug("init " .. etype .. " failed: " .. tostring(err)) end
+      if not ok then ns.Error("init " .. etype, err) end
     end
   end
   if ns.Probe and ns.db.probeEnabled then ns.Probe.SetEnabled(true, true) end

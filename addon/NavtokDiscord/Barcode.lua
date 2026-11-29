@@ -46,7 +46,7 @@ B.TRIM_ORDER = {
   unlock = { "more", "extra", "skill" },
 }
 
-local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift
+local band, bxor, lshift, rshift = bit.band, bit.bxor, bit.lshift, bit.rshift
 
 -------------------------------------------------------------------------------
 -- Pure encoding (no WoW API) - covered by tests/test_barcode.lua and the Go fixture test

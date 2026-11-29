@@ -37,7 +37,7 @@ local function fmtArgs(...)
 end
 
 function P.Log(line)
-  line = stamp() .. string.format(" [%.3f] ", GetTime()) .. line
+  line = (stamp() .. string.format(" [%.3f] ", GetTime()) .. tostring(line)):sub(1, 500) -- bounded SavedVariables
   local buf = ns.db and ns.db.probe
   if buf then
     buf[#buf + 1] = line

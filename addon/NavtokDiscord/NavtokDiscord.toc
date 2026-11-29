@@ -17,6 +17,7 @@ Data\QuestRewards.lua
 Data\ClassGear.lua
 Data\DeathLines.lua
 Data\ProfSpecs.lua
+Data\NeedIgnore.lua
 Core.lua
 Group.lua
 Barcode.lua

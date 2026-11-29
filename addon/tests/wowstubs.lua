@@ -29,7 +29,8 @@ function W.Reset()
   W.talentGroups = 1
   W.party = {}                    -- names of party1..4
   W.raidSize = 0
-  W.sent = {}                     -- addon messages sent: { prefix, msg, channel }
+  W.sent = {}
+  W.inCombat = false                     -- addon messages sent: { prefix, msg, channel }
   W.stats = {}                    -- GetStatistic(id) values
   W.pvpRank = 0
   W.hiddenPopups = {}
@@ -91,6 +92,7 @@ function FrameMT:UnregisterEvent(e) self.events[e] = nil end
 function FrameMT:Show() self.shown = true end
 function FrameMT:Hide() self.shown = false end
 function FrameMT:IsShown() return self.shown end
+function FrameMT:IsProtected() return self.protected or false end
 function FrameMT:SetAlpha(a) self.alpha = a end
 function FrameMT:GetAlpha() return self.alpha end
 function FrameMT:SetScale(s) self.scale = s end
@@ -152,7 +154,7 @@ function W.Frame(dt)
   for i = #due, 1, -1 do due[i].fn() end
   for _, f in ipairs(W.frames) do
     local s = f.scripts.OnUpdate
-    if s then s(f, dt) end
+    if s and f.shown ~= false then s(f, dt) end -- like WoW: hidden frames get no OnUpdate
   end
 end
 
@@ -413,5 +415,7 @@ function W.ForeverMode()
   GetNumSpecGroups = s.GetNumTalentGroups
   for _, n in ipairs(CLASSIC) do _G[n] = nil end
 end
+
+function InCombatLockdown() return W.inCombat end
 
 return W

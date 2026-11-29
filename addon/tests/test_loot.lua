@@ -70,7 +70,7 @@ H.test("loot: anything won on Need posts once, with the roll; greed wins follow 
   local recipe = link(2001, "Recipe: Thing", "ffffff")
   local epic = link(2002, "Epic Sword", "a335ee")
   local greed = link(2003, "Blue Ring", "0070dd")
-  W.items[2000] = { name = "Green Boots", quality = 2 }
+  W.items[2000] = { name = "Green Boots", quality = 3 }
   W.items[2001] = { name = "Recipe: Thing", quality = 1, equipLoc = "" }
   W.items[2002] = { name = "Epic Sword", quality = 4, equipLoc = "INVTYPE_WEAPON" }
   W.items[2003] = { name = "Blue Ring", quality = 3, equipLoc = "INVTYPE_FINGER" }
@@ -131,8 +131,8 @@ end)
 
 H.test("loot: need win from the loot history (no chat lines at all)", function()
   local ns = H.Boot()
-  local ruby = "|cff1eff00|Hitem:7910::::::::60:::::|h[Star Ruby]|h|r"
-  W.items[7910] = { name = "Star Ruby", quality = 2 }
+  local ruby = "|cff1eff00|Hitem:18001::::::::60:::::|h[Blue Bracers]|h|r"
+  W.items[18001] = { name = "Blue Bracers", quality = 3 }
   local players = { { "Arve Benito", "WARRIOR", 2, 12 }, { "Testchar", "WARRIOR", 1, 55 } }
   C_LootHistory = {
     GetNumItems = function() return 1 end,
@@ -153,8 +153,8 @@ end)
 
 H.test("loot: greed win in the loot history does not post; roll lines on CHAT_MSG_SYSTEM work", function()
   local ns = H.Boot()
-  local ruby = "|cff1eff00|Hitem:7910::::::::60:::::|h[Star Ruby]|h|r"
-  W.items[7910] = { name = "Star Ruby", quality = 2 }
+  local ruby = "|cff1eff00|Hitem:18001::::::::60:::::|h[Blue Bracers]|h|r"
+  W.items[18001] = { name = "Blue Bracers", quality = 3 }
   C_LootHistory = {
     GetNumItems = function() return 1 end,
     GetItem = function() return 78, ruby, 1, true, 1 end,
@@ -174,8 +174,8 @@ end)
 
 H.test("loot: need win from the modern loot history (winner isSelf, state Need)", function()
   local ns = H.Boot()
-  local rune = "|cff1eff00|Hitem:12662::::::::60:::::|h[Demonic Rune]|h|r"
-  W.items[12662] = { name = "Demonic Rune", quality = 2 }
+  local rune = "|cff1eff00|Hitem:18002::::::::60:::::|h[Blue Belt]|h|r"
+  W.items[18002] = { name = "Blue Belt", quality = 3 }
   local drops = {
     { lootListID = 1, itemHyperlink = rune, winner = { playerName = "Arve Benito", roll = 66, state = 0, isSelf = false } },
     { lootListID = 2, itemHyperlink = rune, winner = { playerName = "Testchar", roll = 91, state = 0, isSelf = true } },
@@ -190,7 +190,7 @@ H.test("loot: need win from the modern loot history (winner isSelf, state Need)"
   local ev = H.EventsOfType(ns, "loot")
   H.eq(#ev, 1)
   H.contains(ev[1].raw, '"rollValue":91')
-  H.contains(ev[1].raw, '"item":"Demonic Rune"')
+  H.contains(ev[1].raw, '"item":"Blue Belt"')
 end)
 
 H.test("core: after an update the new version announces itself once", function()
@@ -199,4 +199,44 @@ H.test("core: after an update the new version announces itself once", function()
   local n = #W.chat
   H.Boot({ db = NavtokDiscordDB })
   H.ok(not table.concat(W.chat, "\n"):find("updated to"), "not again")
+end)
+
+H.test("loot: need filter - ignore list, blue+ by default, recipes and allowlist always", function()
+  local ns = H.Boot()
+  local function win(id, name, q, color, classID)
+    W.items[id] = { name = name, quality = q, classID = classID }
+    local l = link(id, name, color)
+    W.Fire("CHAT_MSG_LOOT", "You have selected Need for: " .. l)
+    W.Fire("CHAT_MSG_LOOT", "You won: " .. l)
+    H.Gap()
+  end
+  win(12662, "Demonic Rune", 2, "1eff00")                -- ignored by ID
+  win(99001, "Heavy Junkbox", 2, "1eff00")               -- ignored by name part
+  win(99002, "Star Ruby", 3, "0070dd")                   -- ignored by name (unknown ID)
+  win(99003, "Green Gloves", 2, "1eff00")                -- below blue
+  win(99004, "Plans: Green Thing", 2, "1eff00", 9)       -- recipe: always
+  win(99005, "Formula: Odd Name", 1, "ffffff")           -- recipe by name prefix
+  ns.Data.NeedAllow.ids[99006] = true
+  win(99006, "Allowed Green", 2, "1eff00")               -- allowlist
+  win(99007, "Blue Gloves", 3, "0070dd")                 -- blue: posts
+  local names = {}
+  for _, e in ipairs(H.EventsOfType(ns, "loot")) do names[#names + 1] = e.raw:match('"item":"(.-)"') end
+  H.eq(table.concat(names, ","), "Plans: Green Thing,Formula: Odd Name,Allowed Green,Blue Gloves")
+end)
+
+H.test("loot: old settings with needMinQuality 0 are moved to blue once", function()
+  local ns = H.Boot({ db = { settings = { needMinQuality = 0 } } })
+  H.eq(ns.settings.needMinQuality, 3)
+  ns.settings.needMinQuality = 0 -- chosen again by the player: kept
+  local ns2 = H.Boot({ db = NavtokDiscordDB })
+  H.eq(ns2.settings.needMinQuality, 0)
+end)
+
+H.test("loot: probe loot prints the ID and decision of every item rolled on", function()
+  local ns = H.Boot()
+  SlashCmdList["NAVTOK"]("probe loot")
+  W.items[12662] = { name = "Demonic Rune", quality = 2 }
+  W.rollItems[7] = link(12662, "Demonic Rune", "1eff00")
+  W.Fire("START_LOOT_ROLL", 7)
+  H.contains(table.concat(NavtokDiscordDB.probe, "\n"), "roll [12662] = true, -- Demonic Rune (quality 2) -> a Need win would NOT post: ignored")
 end)

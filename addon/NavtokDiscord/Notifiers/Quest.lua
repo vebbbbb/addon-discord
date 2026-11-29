@@ -223,8 +223,8 @@ function N:Init()
   ns.On("QUEST_COMPLETE", function() N:Snapshot() end)
   ns.On("QUEST_TURNED_IN", function(_, questID) N:OnTurnedIn(questID) end)
   ns.On("CHAT_MSG_LOOT", function(_, msg) N:OnLoot(msg or "") end)
-  if hooksecurefunc and GetQuestReward then
-    hooksecurefunc("GetQuestReward", function(choice)
+  if GetQuestReward then
+    ns.Hook("GetQuestReward", function(choice)
       local snap = N.snap
       if snap and choice and snap.choices[choice] then snap.chosen = snap.choices[choice] end
       if snap and ns.unknownEvents["QUEST_TURNED_IN"] then N:OnTurnedIn(nil) end

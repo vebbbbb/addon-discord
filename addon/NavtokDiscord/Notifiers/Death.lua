@@ -61,7 +61,6 @@ end
 -- Session deaths + flavour lines (Data/DeathLines.lua)
 -------------------------------------------------------------------------------
 N.SESSION_GAP = 1800   -- offline longer than this before a login = new session
-N.HEARTBEAT = 60       -- how often "last seen" is saved while online
 
 local function newSession() return { deaths = 0, decks = {} } end
 
@@ -80,10 +79,6 @@ function N:OnEnteringWorld(isInitialLogin, isReloadingUi)
   ns.char.lastSeen = time()
 end
 
-function N:Heartbeat()
-  if ns.char then ns.char.lastSeen = time() end
-  ns.After(N.HEARTBEAT, function() N:Heartbeat() end)
-end
 
 -- Pool for a session death count: exact 3/5/7, then the highest "from" tier <= n.
 function N.PoolFor(n)
@@ -166,8 +161,8 @@ function N:Init()
   ns.On("PLAYER_LOGOUT", function() ns.char.lastSeen = time() end)
   ns.On("ENCOUNTER_START", function() N.inEncounter = true end)
   ns.On("ENCOUNTER_END", function() N.inEncounter = false end)
-  -- first heartbeat only after PLAYER_ENTERING_WORLD has compared the previous "last seen"
-  ns.After(N.HEARTBEAT, function() N:Heartbeat() end)
+  -- no heartbeat: SavedVariables are only written at logout / reload / exit, and PLAYER_LOGOUT
+  -- (above) stamps lastSeen right before that; a crash writes nothing at all
   ns.On("PLAYER_DEAD", function() N:Handle() end)
   ns.On("PLAYER_TARGET_CHANGED", function()
     local name, isPlayer = hostileName("target")

@@ -121,3 +121,15 @@ H.test("dungeon: unknown id but known final name still posts (fallback)", functi
   H.eq(#ev, 1)
   H.contains(ev[1].raw, '"instance":"Deadmines"')
 end)
+
+H.test("dungeon: leaving in combat asks only when combat ends", function()
+  local ns = H.Boot()
+  enter("Blackmaw Hold", "party", 2974)
+  kills({ { 3315, "Withermaw" } })
+  W.inCombat = true
+  enter(nil)
+  H.eq(#W.popups, 0, "no dialog in combat")
+  W.inCombat = false
+  W.Fire("PLAYER_REGEN_ENABLED")
+  H.eq(#W.popups, 1, "asked after combat")
+end)

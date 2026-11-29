@@ -55,12 +55,8 @@ function N:OnSystem(msg)
 end
 
 function N:Init()
-  if hooksecurefunc then
-    if UseContainerItem then hooksecurefunc("UseContainerItem", function(bag, slot) N:OnUse(bag, slot) end) end
-    if C_Container and C_Container.UseContainerItem then
-      hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot) N:OnUse(bag, slot) end)
-    end
-  end
+  ns.Hook("UseContainerItem", function(bag, slot) N:OnUse(bag, slot) end)
+  if C_Container then ns.Hook(C_Container, "UseContainerItem", function(bag, slot) N:OnUse(bag, slot) end) end
   ns.On("CHAT_MSG_SYSTEM", function(_, msg) N:OnSystem(msg) end)
 end
 

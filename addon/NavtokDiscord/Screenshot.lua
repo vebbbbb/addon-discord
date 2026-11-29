@@ -32,7 +32,9 @@ local scanned, scannedAt = {}, -1000
 
 local function scanChatLike()
   if not EnumerateFrames then return {} end
-  if GetTime() - scannedAt < 60 then return scanned end
+  if GetTime() - scannedAt < 60 or (InCombatLockdown and InCombatLockdown() and scannedAt > -1000) then
+    return scanned
+  end
   scanned, scannedAt = {}, GetTime()
   local f = EnumerateFrames()
   local guard = 0
@@ -68,19 +70,25 @@ local function chatFrames()
   return list
 end
 
--- SetAlpha is not a protected call, so this also works in combat (VERIFY.md item 9).
+-- SetAlpha is not a restricted call, so this also works in combat (VERIFY.md item 9). Even so,
+-- protected frames are left alone during combat (no taint, no "action blocked"), and the frame
+-- scan is not refreshed in combat (it walks every frame of the UI).
+local function inCombat() return InCombatLockdown and InCombatLockdown() end
+
 function S.HideChat()
+  local combat = inCombat()
   for _, f in ipairs(chatFrames()) do
-    if f.GetAlpha and f.SetAlpha and chatSaved[f] == nil then
-      chatSaved[f] = f:GetAlpha()
-      f:SetAlpha(0)
+    local protected = combat and f.IsProtected and f:IsProtected()
+    if f.GetAlpha and f.SetAlpha and chatSaved[f] == nil and not protected then
+      local ok, a = pcall(f.GetAlpha, f)
+      if ok and pcall(f.SetAlpha, f, 0) then chatSaved[f] = a end
     end
   end
 end
 
 function S.RestoreChat()
   for f, a in pairs(chatSaved) do
-    f:SetAlpha(a)
+    pcall(f.SetAlpha, f, a)
   end
   chatSaved = {}
 end
@@ -106,6 +114,7 @@ function S.Enqueue(ev, delay, priority)
     S.dropped = S.dropped + 1
   end
   S.queue[#S.queue + 1] = { ev = ev, notBefore = GetTime() + (delay or 0), priority = priority and true or false }
+  if S.driver then S.driver:Show() end
   return true
 end
 
@@ -113,12 +122,16 @@ function S.QueueLength() return #S.queue end
 
 local current, frameCount, holdUntil
 
+S.STUCK_AFTER = 3   -- seconds: a capture that has not finished by then is ended (watchdog)
+local stateSince = 0
+
 local function finish()
-  ns.Barcode.Hide()
+  pcall(ns.Barcode.Hide)
   S.RestoreChat()
   S.state = "idle"
   current = nil
 end
+S.Finish = finish
 
 local function startCapture(item)
   current = item
@@ -133,6 +146,7 @@ local function startCapture(item)
     return
   end
   S.lastShot = GetTime()
+  stateSince = GetTime()
   frameCount = 0
   if settings().mode == "band" then
     S.state = "band"
@@ -154,6 +168,11 @@ end
 
 function S.OnUpdate()
   local now = GetTime()
+  if S.state ~= "idle" and now - stateSince > S.STUCK_AFTER then
+    -- never leave the barcode on screen or the chat hidden, whatever went wrong
+    ns.Error("screenshot", "capture stuck in state " .. S.state .. ", reset")
+    finish()
+  end
   if S.state == "drawn" then
     -- one frame later the barcode has been rendered: take the screenshot
     local ok, err = pcall(Screenshot)
@@ -171,13 +190,25 @@ function S.OnUpdate()
     if now >= holdUntil then finish() end
     return
   end
-  if #S.queue == 0 then return end
+  if #S.queue == 0 then
+    if S.state == "idle" and S.driver then S.driver:Hide() end -- no per-frame work while idle
+    return
+  end
   local minInterval = tonumber(settings().minInterval) or 2
   if S.lastShot and now - S.lastShot < minInterval then return end
   local item = pickReady(now)
   if item then startCapture(item) end
 end
 
+-- The driver frame is shown only while there is something to do (queue or capture in progress):
+-- a hidden frame's OnUpdate does not run, so NAVTOK costs nothing per frame while idle.
 local driver = CreateFrame("Frame")
-driver:SetScript("OnUpdate", function() S.OnUpdate() end)
+driver:SetScript("OnUpdate", function()
+  local ok, err = pcall(S.OnUpdate)
+  if not ok then
+    ns.Error("screenshot", err)
+    finish()
+  end
+end)
+driver:Hide()
 S.driver = driver

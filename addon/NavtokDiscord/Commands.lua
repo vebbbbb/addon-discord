@@ -29,7 +29,8 @@ function C.Status()
     ns.Print(("last event: %s at %s"):format(ns.lastEvent.type, date and date("%H:%M:%S", ns.lastEvent.ts) or ns.lastEvent.ts))
   end
   for _, line in ipairs(ns.Options.Summary()) do ns.Print(line) end
-  ns.Print("commands: settings | on|off <type> | set <name> <value> | test <type> | position <tl|tr|bl|br> | chat on|off | done | debug | probe")
+  ns.Print("commands: settings | on|off <type> | set <name> <value> | test <type> | position <tl|tr|bl|br> | "
+    .. "chat on|off | done | debug | probe | errors")
 end
 
 function C.Test(etype)
@@ -85,6 +86,12 @@ function C.Handle(msg)
   elseif cmd == "set" then
     local name, value = rest:match("^(%S+)%s*(.-)$")
     ns.Print(ns.Options.Set(name, value))
+  elseif cmd == "errors" then
+    local buf = ns.db.errors or {}
+    if rest == "clear" then ns.db.errors = {} ns.Print("error list cleared") return end
+    if #buf == 0 then ns.Print("no errors recorded") return end
+    for i = math.max(1, #buf - 9), #buf do ns.Print(buf[i]) end
+    ns.Print(#buf .. " error(s) kept in NavtokDiscordDB.errors (/navtok errors clear)")
   elseif cmd == "done" then
     ns.notifiers.dungeon:Done()
   elseif cmd == "debug" then
@@ -95,7 +102,8 @@ function C.Handle(msg)
       ns.Probe.ShotTest()
     elseif rest == "loot" or rest == "loot on" or rest == "loot off" then
       ns.db.probeLoot = (rest == "loot on") or (rest == "loot" and not ns.db.probeLoot)
-      ns.Print("loot probe " .. (ns.db.probeLoot and "|cff00ff00on|r: every loot/roll message is printed raw"
+      ns.Print("loot probe " .. (ns.db.probeLoot
+        and "|cff00ff00on|r: every loot/roll message is printed raw, plus the item ID of everything rolled on"
         or "|cffff0000off|r"))
     elseif rest == "quest" or rest == "quest on" or rest == "quest off" then
       ns.db.probeQuest = (rest == "quest on") or (rest == "quest" and not ns.db.probeQuest)
@@ -115,4 +123,6 @@ end
 
 SLASH_NAVTOK1 = "/navtok"
 SlashCmdList = SlashCmdList or {}
-SlashCmdList["NAVTOK"] = C.Handle
+SlashCmdList["NAVTOK"] = function(msg)
+  if not ns.Safe("/navtok", C.Handle, msg) then ns.Print("that command failed - /navtok errors shows why") end
+end

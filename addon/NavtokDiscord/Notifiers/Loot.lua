@@ -132,7 +132,40 @@ function N:HandleRoll(msg)
 end
 
 local function needMinQuality()
-  return tonumber((ns.settings or ns.DEFAULTS).needMinQuality) or 0
+  return tonumber((ns.settings or ns.DEFAULTS).needMinQuality) or 3
+end
+
+local function listed(list, id, name)
+  if not list then return false end
+  if id and list.ids and list.ids[id] then return true end
+  if name then
+    local lower = name:lower()
+    for _, n in ipairs(list.names or {}) do
+      if n:lower() == lower then return true end
+    end
+    for _, p in ipairs(list.patterns or {}) do
+      if lower:find(p:lower(), 1, true) then return true end
+    end
+  end
+  return false
+end
+
+function N.IsRecipe(link, name)
+  local _, _, _, _, _, classID = ns.API.ItemInfoInstant(link)
+  if classID == 9 then return true end
+  for _, p in ipairs(ns.Data.RecipePrefixes or {}) do
+    if name and name:sub(1, #p) == p then return true end
+  end
+  return false
+end
+
+-- Should a Need win be posted? Returns post (boolean), reason (for /navtok probe loot).
+function N.NeedDecision(link, id, name, quality)
+  if listed(ns.Data.NeedIgnore, id, name) then return false, "ignored (Data/NeedIgnore.lua)" end
+  if N.IsRecipe(link, name) then return true, "recipe" end
+  if listed(ns.Data.NeedAllow, id, name) then return true, "allowlist" end
+  if (quality or 0) >= needMinQuality() then return true, "quality" end
+  return false, "below needMinQuality " .. needMinQuality()
 end
 
 -- byHistory = true: the loot history already says it was a Need win (no chat marks needed).
@@ -150,8 +183,11 @@ function N:Won(link, rollValue, byHistory)
     quality = color and ({ ["9d9d9d"] = 0, ["ffffff"] = 1, ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4,
       ["ff8000"] = 5, ["e6cc80"] = 6, ["00ccff"] = 7 })[color:lower()]
   end
-  if (quality or 0) < needMinQuality() then return end
-  self.wonByNeed[id] = GetTime()
+  local itemName = name or link:match("%[(.-)%]")
+  local post, why = N.NeedDecision(link, id, itemName, quality)
+  self:ProbeItem("won", link, id, itemName, quality, why)
+  self.wonByNeed[id] = GetTime() -- also when not posted: the "You receive loot" line is not posted either
+  if not post then return end
   if ns.Emit("loot", {
     itemId = id, quality = quality or 1, count = 1,
     item = name or link:match("%[(.-)%]") or ("item " .. id),
@@ -200,7 +236,7 @@ function N:OnItemInfo(itemId, success)
   if quality == nil then self:Fallback(itemId, p) end
 end
 
-function N:Fallback(itemId, p)
+function N:Fallback(_itemId, p)
   local color = p.link:match("|c%x%x(%x%x%x%x%x%x)")
   local quality = color and COLOR_QUALITY[color:lower()]
   if quality and quality >= minQuality() then self:Post(p.link, p.count, quality) end
@@ -232,7 +268,7 @@ function N:ScanHistory()
   if not (H and H.GetNumItems and H.GetItem and H.GetPlayerInfo) then return end
   local me = ns.playerName
   for i = 1, (H.GetNumItems() or 0) do
-    local ok, rollID, link, numPlayers, isDone, winnerIdx = pcall(H.GetItem, i)
+    local ok, rollID, link, _, isDone, winnerIdx = pcall(H.GetItem, i)
     if ok and isDone and winnerIdx and link and rollID and not self.historyDone[rollID] then
       local ok2, name, _, rollType, roll = pcall(H.GetPlayerInfo, i, winnerIdx)
       if ok2 then
@@ -298,6 +334,26 @@ function N:ProbeModern(encounterID)
   end
 end
 
+-- `/navtok probe loot`: one line per item rolled on / won, with its ID, ready for Data/NeedIgnore.lua
+function N:ProbeItem(what, link, id, name, quality, why)
+  if not (ns.db and ns.db.probeLoot) then return end
+  local log = ns.Probe and ns.Probe.Log or ns.Print
+  if not why and link then
+    local post, reason = N.NeedDecision(link, id, name, quality)
+    why = (post and "a Need win would post: " or "a Need win would NOT post: ") .. reason
+  end
+  log(("%s [%s] = true, -- %s (quality %s) -> %s"):format(what, tostring(id), tostring(name), tostring(quality),
+    tostring(why)))
+end
+
+function N:OnStartRoll(rollID)
+  if not (ns.db and ns.db.probeLoot) or not GetLootRollItemLink then return end
+  local ok, link = pcall(GetLootRollItemLink, rollID)
+  if not ok or not link then return end
+  local name, _, quality = ns.API.ItemInfo(link)
+  self:ProbeItem("roll", link, itemIdOf(link), name or link:match("%[(.-)%]"), quality)
+end
+
 -- `/navtok probe loot`: raw text and event of every loot/roll message (formats differ per client)
 function N:ProbeRaw(event, msg)
   if not (ns.db and ns.db.probeLoot) then return end
@@ -317,7 +373,9 @@ function N:Init()
   -- roll messages may arrive on another chat type in Forever
   ns.On("CHAT_MSG_SYSTEM", function(_, msg)
     msg = msg or ""
-    if msg:find("Need", 1, true) or msg:find("won", 1, true) or msg:find("Roll", 1, true) then N:ProbeRaw("CHAT_MSG_SYSTEM", msg) end
+    if msg:find("Need", 1, true) or msg:find("won", 1, true) or msg:find("Roll", 1, true) then
+      N:ProbeRaw("CHAT_MSG_SYSTEM", msg)
+    end
     N:HandleRoll(msg)
   end)
   for _, e in ipairs({ "LOOT_HISTORY_ROLL_COMPLETE", "LOOT_HISTORY_FULL_UPDATE", "LOOT_HISTORY_ROLL_CHANGED",
@@ -333,8 +391,8 @@ function N:Init()
       end)
     end)
   end
-  if hooksecurefunc and RollOnLoot then
-    hooksecurefunc("RollOnLoot", function(rollID, rollType)
+  if RollOnLoot then
+    ns.Hook("RollOnLoot", function(rollID, rollType)
       if rollType == 1 and GetLootRollItemLink then
         local ok, link = pcall(GetLootRollItemLink, rollID)
         if ok then N:MarkNeed(link) end
@@ -342,6 +400,7 @@ function N:Init()
     end)
   end
   ns.On("GET_ITEM_INFO_RECEIVED", function(_, itemId, success) N:OnItemInfo(itemId, success) end)
+  ns.On("START_LOOT_ROLL", function(_, rollID) N:OnStartRoll(rollID) end)
 end
 
 function N:Test()
