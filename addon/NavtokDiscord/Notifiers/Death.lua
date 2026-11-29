@@ -51,6 +51,12 @@ function N:Killer()
   return self.lastHostile, self.lastHostilePlayer
 end
 
+local function inBattleground()
+  if not IsInInstance then return false end
+  local _, itype = IsInInstance()
+  return itype == "pvp"
+end
+
 local function inPvPInstance()
   if not IsInInstance then return false end
   local _, itype = IsInInstance()
@@ -129,6 +135,8 @@ function N:PickLine(n)
 end
 
 function N:Handle()
+  -- battleground deaths are never posted (and do not count towards the session total)
+  if inBattleground() then return end
   if ns.loginTime and GetTime() - ns.loginTime < self.LOGIN_GRACE then return end
   if self.lastDeath and GetTime() - self.lastDeath < self.REPEAT_GRACE then return end
   self.lastDeath = GetTime()

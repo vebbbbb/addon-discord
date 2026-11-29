@@ -113,3 +113,14 @@ H.test("session deaths: lines do not repeat within a pool and never twice in a r
   H.eq(select(1, N.PoolFor(99)), "25")
   H.eq(N.PoolFor(4), nil)
 end)
+
+H.test("death: battleground deaths are not posted", function()
+  local ns = H.Boot()
+  W.bg.instance = { true, "pvp" }
+  W.Fire("PLAYER_DEAD")
+  H.eq(#H.EventsOfType(ns, "death"), 0)
+  W.bg.instance = { false, "none" }
+  W.Advance(30)
+  W.Fire("PLAYER_DEAD")
+  H.eq(#H.EventsOfType(ns, "death"), 1)
+end)
