@@ -21,7 +21,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          # newest 1.26 patch release: the standard library's TLS/HTTP fixes ship in patches
+          # (govulncheck fails the build when an older one has known vulnerabilities)
+          go-version: "1.26.x"
+          check-latest: true
       - name: Install luajit and luacheck
         run: sudo apt-get update && sudo apt-get install -y luajit lua-check
       - name: Luacheck (addon; .luacheckrc lists every WoW global it may use)
@@ -67,7 +70,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          # newest 1.26 patch release: the standard library's TLS/HTTP fixes ship in patches
+          # (govulncheck fails the build when an older one has known vulnerabilities)
+          go-version: "1.26.x"
+          check-latest: true
       - name: Version
         id: v
         run: |
