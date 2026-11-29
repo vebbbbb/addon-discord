@@ -474,10 +474,10 @@ func TestBGKillDeathRatio(t *testing.T) {
 		}
 		return ""
 	}
-	if got := get(map[string]string{"bg": "WSG", "result": "win", "kb": "7", "deaths": "2"}); got != "3.50" {
+	if got := get(map[string]string{"bg": "WSG", "result": "win", "hk": "7", "deaths": "2"}); got != "3.50" {
 		t.Errorf("K/D = %q, want 3.50", got)
 	}
-	if got := get(map[string]string{"bg": "WSG", "result": "loss", "kb": "4", "deaths": "0"}); got != "4.00" {
+	if got := get(map[string]string{"bg": "WSG", "result": "loss", "hk": "4", "deaths": "0"}); got != "4.00" {
 		t.Errorf("K/D with no deaths = %q, want 4.00", got)
 	}
 	if got := get(map[string]string{"bg": "WSG", "result": "loss"}); got != "" {

@@ -444,12 +444,12 @@ func Build(e *event.Event, o Options) Message {
 		add("Killing blows", "kb")
 		add("Honorable kills", "hk")
 		add("Deaths", "deaths")
-		if e.Get("kb") != "" && e.Get("deaths") != "" { // K/D = killing blows per death
-			kb, d := float64(e.Int("kb")), float64(e.Int("deaths"))
+		if e.Get("hk") != "" && e.Get("deaths") != "" { // K/D = honorable kills per death
+			kills, d := float64(e.Int("hk")), float64(e.Int("deaths"))
 			if d < 1 {
 				d = 1
 			}
-			em.Fields = append(em.Fields, EmbedField{Name: "K/D", Value: fmt.Sprintf("%.2f", kb/d), Inline: true})
+			em.Fields = append(em.Fields, EmbedField{Name: "K/D", Value: fmt.Sprintf("%.2f", kills/d), Inline: true})
 		}
 		add("Honor", "honor")
 		if d := e.Int("duration"); d > 0 {
