@@ -461,3 +461,26 @@ type failingTransport struct{}
 func (failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errors.New("dial tcp: no route to host")
 }
+
+func TestBGKillDeathRatio(t *testing.T) {
+	get := func(data map[string]string) string {
+		m := Build(ev("bg", data), Options{})
+		for _, em := range m.Embeds {
+			for _, f := range em.Fields {
+				if f.Name == "K/D" {
+					return f.Value
+				}
+			}
+		}
+		return ""
+	}
+	if got := get(map[string]string{"bg": "WSG", "result": "win", "kb": "7", "deaths": "2"}); got != "3.50" {
+		t.Errorf("K/D = %q, want 3.50", got)
+	}
+	if got := get(map[string]string{"bg": "WSG", "result": "loss", "kb": "4", "deaths": "0"}); got != "4.00" {
+		t.Errorf("K/D with no deaths = %q, want 4.00", got)
+	}
+	if got := get(map[string]string{"bg": "WSG", "result": "loss"}); got != "" {
+		t.Errorf("K/D without stats = %q, want none", got)
+	}
+}
