@@ -369,6 +369,14 @@ ns.On("ADDON_LOADED", function(_, name)
   if name == ADDON then InitDB() end
 end)
 
+-- "NavtokDiscord has been blocked from an action only available to the Blizzard UI": the client
+-- names the blocked function in these events; keep it so /navtok errors shows what to fix.
+local function onBlocked(event, addon, func)
+  if addon == ADDON then ns.Error(event, tostring(func)) end
+end
+ns.On("ADDON_ACTION_BLOCKED", onBlocked)
+ns.On("ADDON_ACTION_FORBIDDEN", onBlocked)
+
 ns.On("PLAYER_LOGIN", function()
   if not ns.db then InitDB() end
   InitChar()
