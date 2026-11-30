@@ -23,7 +23,7 @@ function W.Reset()
   W.achievementCategory = {}      -- id -> category id
   W.categories = {}               -- category id -> { title, parent }
   W.instance = nil                -- { name, type ("party"/"raid"), mapId }
-  W.popups = {}                   -- StaticPopup_Show calls: { which, arg1, data }
+  W.popups = {}                   -- question frame shown: { which, arg1 }
   W.quest = nil                   -- { id, title, rewards = {links}, choices = {links}, spell, tagID, tagName }
   W.skills = {}                   -- list of { name, rank, header }
   W.talentGroups = 1
@@ -36,7 +36,6 @@ function W.Reset()
   W.hiddenPopups = {}
   W.bags = {}
   W.bound = {}
-  StaticPopupDialogs = {}
   W.items = {}                    -- link or id -> { name, quality } ; missing = uncached
   W.factions = {}                 -- list of { name, standingID, isHeader, hasRep, factionID }
   W.bg = { winner = nil, status = {}, scores = {}, runtime = 0, instance = { false, "none" } }
@@ -229,16 +228,26 @@ function GetInstanceInfo()
   return i.name, i.type, 1, "Normal", 5, 0, false, i.mapId
 end
 function UnitIsDeadOrGhost(unit) return unit == "player" and W.player.dead or false end
-function StaticPopup_Show(which, a1, a2, data)
-  local d = { which = which, arg1 = a1, data = data }
-  W.popups[#W.popups + 1] = d
-  return d
+-- NAVTOK's own question frame (NavtokDiscordAsk): showing it is recorded in W.popups, hiding a
+-- frame that holds a run in W.hiddenPopups
+local plainShow, plainHide = FrameMT.Show, FrameMT.Hide
+function FrameMT:Show()
+  if self.name == "NavtokDiscordAsk" and self.run then
+    W.popups[#W.popups + 1] = { which = "NAVTOK_DUNGEON_DONE", arg1 = self.run.instance, run = self.run }
+  end
+  plainShow(self)
 end
--- clicks a button of the last popup: "accept" or "cancel"
+function FrameMT:Hide()
+  if self.name == "NavtokDiscordAsk" and self.run and self.shown then
+    W.hiddenPopups[#W.hiddenPopups + 1] = "NAVTOK_DUNGEON_DONE"
+  end
+  plainHide(self)
+end
+-- clicks a button of the question frame: "accept" (Yes) or "cancel" (No)
 function W.ClickPopup(button)
-  local d = W.popups[#W.popups]
-  local def = StaticPopupDialogs[d.which]
-  if button == "accept" then def.OnAccept(d, d.data) else def.OnCancel(d, d.data) end
+  local f = _G.NavtokDiscordAsk
+  local b = button == "accept" and f.yes or f.no
+  b.scripts.OnClick(b)
 end
 function GetQuestID() return W.quest and W.quest.id end
 function GetTitleText() return W.quest and W.quest.title end
@@ -265,7 +274,6 @@ C_ChatInfo = {
 }
 -- a message from another group member's NAVTOK
 function W.AddonMsg(sender, msg) W.Fire("CHAT_MSG_ADDON", "NAVTOK", msg, "PARTY", sender .. "-Testrealm") end
-function StaticPopup_Hide(which) W.hiddenPopups[#W.hiddenPopups + 1] = which end
 function GetStatistic(id) return W.stats[id] or "--" end
 function UnitPVPRank() return W.pvpRank end
 function GetPVPRankInfo(rank) return "Rank" .. rank .. "Name", rank - 4 end

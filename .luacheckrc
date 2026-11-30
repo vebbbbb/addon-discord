@@ -3,7 +3,7 @@
 std = "lua51"
 max_line_length = 130
 globals = {
-  "NavtokDeathLines", "NavtokDiscordDB", "SLASH_NAVTOK1", "SlashCmdList", "StaticPopupDialogs",
+  "NavtokDeathLines", "NavtokDiscordDB", "SLASH_NAVTOK1", "SlashCmdList",
   "UISpecialFrames",
 }
 read_globals = {
@@ -24,8 +24,8 @@ read_globals = {
   "IsEquippableItem", "IsInGroup", "IsInInstance", "IsInRaid", "IsPlayerSpell", "IsSpellKnown",
   "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "MAX_BATTLEFIELD_QUEUES", "NO", "NUM_BAG_SLOTS",
   "NUM_CHAT_WINDOWS", "RAID", "RegisterAddonMessagePrefix", "RequestBattlefieldScoreData",
-  "RollOnLoot", "SKILL_RANK_UP", "Screenshot", "SendAddonMessage", "StaticPopup_Hide",
-  "StaticPopup_Show", "UIParent", "UnitCanAttack", "UnitClass", "UnitClassification", "UnitExists",
+  "RollOnLoot", "SKILL_RANK_UP", "Screenshot", "SendAddonMessage",
+  "UIParent", "UnitCanAttack", "UnitClass", "UnitClassification", "UnitExists",
   "UnitFactionGroup", "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsPlayer",
   "UnitIsTapDenied", "UnitLevel", "UnitName", "UnitPVPRank", "WorldFrame", "YES", "YOU", "bit",
   "date", "hooksecurefunc", "time",

@@ -11,7 +11,6 @@ local _, ns = ...
 local N = ns.NewNotifier("dungeon")
 
 N.DELAY = 0.5
-N.POPUP = "NAVTOK_DUNGEON_DONE"
 
 local function where()
   if not GetInstanceInfo then return nil end
@@ -58,21 +57,57 @@ function N:Ask(run)
     N.askAfterCombat = run
     return
   end
-  if not (StaticPopupDialogs and StaticPopup_Show) then
-    ns.Print(run.instance .. ": " .. run.bosses .. " bosses. Type /navtok done to post it.")
-    N.pending = run
-    return
-  end
-  StaticPopupDialogs[N.POPUP] = StaticPopupDialogs[N.POPUP] or {
-    text = "NAVTOK: Did you complete %s?\nPost it to Discord?",
-    button1 = YES or "Yes",
-    button2 = NO or "No",
-    OnAccept = function(_, data) N:PostSummary(data); N.pending = nil end,
-    OnCancel = function() N.pending = nil end,
-    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-  }
   N.pending = run
-  StaticPopup_Show(N.POPUP, run.instance, nil, run)
+  self:ShowAsk(run)
+end
+
+-- NAVTOK's own question frame. It is deliberately NOT a Blizzard StaticPopup: adding an entry to
+-- StaticPopupDialogs and showing it from addon code taints Blizzard's popup code, which later
+-- shows up as "NavtokDiscord has been blocked from an action only available to the Blizzard UI".
+local function askFrame()
+  if N.ask then return N.ask end
+  local f = CreateFrame("Frame", "NavtokDiscordAsk", UIParent)
+  f:SetSize(380, 110)
+  f:SetPoint("CENTER", UIParent, "CENTER", 0, 160)
+  f:SetFrameStrata("DIALOG")
+  local bg = f:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints()
+  bg:SetColorTexture(0, 0, 0, 0.85)
+  f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  f.text:SetPoint("TOP", f, "TOP", 0, -16)
+  f.text:SetWidth(350)
+  local function button(label, x, answer)
+    local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    b:SetSize(120, 24)
+    b:SetPoint("BOTTOM", f, "BOTTOM", x, 14)
+    b:SetText(label)
+    b:SetScript("OnClick", function() N:Answer(answer) end)
+    return b
+  end
+  f.yes = button(YES or "Yes", -70, true)
+  f.no = button(NO or "No", 70, false)
+  f:Hide()
+  N.ask = f
+  return f
+end
+
+function N:ShowAsk(run)
+  local f = askFrame()
+  f.run = run
+  f.text:SetText("NAVTOK: Did you complete " .. tostring(run.instance) .. "?\nPost it to Discord?")
+  f:Show()
+end
+
+function N:HideAsk()
+  if N.ask then N.ask:Hide() end
+end
+
+function N:Answer(yes)
+  local f = N.ask
+  local run = f and f.run
+  if f then f:Hide() end
+  if yes then self:PostSummary(run) end
+  N.pending = nil
 end
 
 -- `/navtok done`: ask (again) for the last run that was left without a final boss.
@@ -148,7 +183,7 @@ function N:Init()
   ns.Group.On("D", function(_, key)
     if N.pending and summaryKey(N.pending) == key then
       N.pending.posted = true
-      if StaticPopup_Hide then StaticPopup_Hide(N.POPUP) end
+      N:HideAsk()
     end
   end)
   ns.On("ENCOUNTER_END", function(_, ...) N:Handle(...) end)
