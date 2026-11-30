@@ -504,15 +504,3 @@ func TestDungeonSummaryWithoutInstanceName(t *testing.T) {
 		t.Fatalf("title %q", em.Title)
 	}
 }
-
-func TestLootStatsLine(t *testing.T) {
-	em := Build(ev("loot", map[string]string{"item": "Alcaz Willcrusher", "quality": "3", "roll": "need",
-		"stats": "DPS45.2,STR12,STA20,ARM180,XX9,BAD"}), Options{}).Embeds[0]
-	want := "Rare item\n**45.2** DPS · **+12** Strength · **+20** Stamina · **180** Armor"
-	if em.Description != want {
-		t.Fatalf("description %q, want %q", em.Description, want)
-	}
-	if got := Build(ev("loot", map[string]string{"item": "X", "quality": "4"}), Options{}).Embeds[0].Description; got != "Epic item" {
-		t.Fatalf("no stats: %q", got)
-	}
-}

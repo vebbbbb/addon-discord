@@ -3,7 +3,6 @@ package discord
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -145,38 +144,6 @@ func pvpKillerLine(name, class string, level int) string {
 		line += " (" + strings.Join(info, ", ") + ")"
 	}
 	return "```ansi\n" + line + "\n```"
-}
-
-var statNames = map[string]string{
-	"STR": "Strength", "AGI": "Agility", "STA": "Stamina", "INT": "Intellect", "SPI": "Spirit",
-	"SP": "Spell Power", "AP": "Attack Power", "CRT": "Crit", "HIT": "Hit", "ARM": "Armor", "DPS": "DPS",
-}
-
-// statsLine renders the compact stat list of the barcode ("STR12,STA20,ARM180") as
-// "**+12** Strength · **+20** Stamina · **180** Armor". Unknown codes are skipped.
-func statsLine(s string) string {
-	var out []string
-	for _, part := range strings.Split(s, ",") {
-		i := 0
-		for i < len(part) && part[i] >= 'A' && part[i] <= 'Z' {
-			i++
-		}
-		code, val := part[:i], part[i:]
-		name, ok := statNames[code]
-		if !ok || val == "" {
-			continue
-		}
-		if _, err := strconv.ParseFloat(val, 64); err != nil {
-			continue
-		}
-		switch code {
-		case "ARM", "DPS":
-			out = append(out, "**"+val+"** "+name)
-		default:
-			out = append(out, "**+"+val+"** "+name)
-		}
-	}
-	return strings.Join(out, " · ")
 }
 
 func titleCase(s string) string {
@@ -339,9 +306,6 @@ func Build(e *event.Event, o Options) Message {
 		}
 		if n, ok := qualityNames[q]; ok {
 			em.Description = n + " item"
-		}
-		if st := statsLine(e.Get("stats")); st != "" {
-			em.Description += "\n" + st
 		}
 	case "skill":
 		em.Title = fmt.Sprintf("%s skill %d", e.Get("skill"), e.Int("rank"))

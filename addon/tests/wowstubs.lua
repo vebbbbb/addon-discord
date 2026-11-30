@@ -287,11 +287,6 @@ function GetItemInfo(link)
   if not it then return nil end
   return it.name, link, it.quality, 60, 60, "Armor", "Plate", 1, it.equipLoc or "INVTYPE_CHEST"
 end
-function GetItemStats(link)
-  local id = tonumber(tostring(link):match("item:(%d+)")) or tonumber(link)
-  local it = W.items[id]
-  return it and it.stats or nil
-end
 function IsEquippableItem(link)
   local id = tonumber(tostring(link):match("item:(%d+)")) or tonumber(link)
   local it = W.items[id]
@@ -383,7 +378,7 @@ C_MajorFactions = { GetCurrentRenownLevel = function(id) return W.renown and W.r
 -- Forever mode: the modern client has no classic globals for these, only C_ APIs.
 local CLASSIC = { "GetItemInfo", "GetItemInfoInstant", "IsEquippableItem", "GetNumFactions", "GetFactionInfo",
   "GetNumSkillLines", "GetSkillLineInfo", "GetQuestTagInfo", "GetNumTalentGroups", "GetContainerNumSlots",
-  "GetContainerItemLink", "GetContainerItemInfo", "IsPlayerSpell", "GetItemStats" }
+  "GetContainerItemLink", "GetContainerItemInfo", "IsPlayerSpell" }
 local saved = {}
 for _, n in ipairs(CLASSIC) do saved[n] = _G[n] end
 function W.RestoreClassic()
@@ -393,7 +388,7 @@ end
 function W.ForeverMode()
   local s = saved
   C_Item = { GetItemInfo = s.GetItemInfo, GetItemInfoInstant = s.GetItemInfoInstant,
-    IsEquippableItem = s.IsEquippableItem, GetItemStats = s.GetItemStats }
+    IsEquippableItem = s.IsEquippableItem }
   C_Reputation = {
     GetNumFactions = s.GetNumFactions,
     GetFactionDataByIndex = function(i)

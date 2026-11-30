@@ -322,6 +322,3 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
       Forever items.
 - [ ] Idle CPU of NAVTOK.exe is about 0% and memory stays under 40 MB (Task Manager) over a
       multi-hour session.
-- [ ] Item stats on loot posts: `GetItemStats(link)` or `C_Item.GetItemStats(link)` exists on
-      Forever and returns `ITEM_MOD_*_SHORT` / `RESISTANCE0_NAME` keys (otherwise posts simply
-      have no stats line). Only a few entries fit in the barcode (payload limit 96 bytes).
