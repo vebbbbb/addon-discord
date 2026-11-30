@@ -14,7 +14,7 @@ read_globals = {
   "GetBattlefieldInstanceRunTime", "GetBattlefieldScore", "GetBattlefieldStatus",
   "GetBattlefieldWinner", "GetBuildInfo", "GetCVar", "GetCategoryInfo", "GetContainerItemInfo",
   "GetContainerItemLink", "GetContainerNumSlots", "GetCursorInfo", "GetFactionInfo",
-  "GetInstanceInfo", "GetInventoryItemLink", "GetItemInfo", "GetItemInfoInstant",
+  "GetInstanceInfo", "GetInventoryItemLink", "GetItemInfo", "GetItemInfoInstant", "GetItemStats",
   "GetLootRollItemLink", "GetMaxBattlefieldID", "GetNumBattlefieldScores", "GetNumFactions",
   "GetNumGroupMembers", "GetNumQuestChoices", "GetNumQuestRewards", "GetNumSkillLines",
   "GetNumSpecGroups", "GetNumTalentGroups", "GetPVPLifetimeStats", "GetPVPRankInfo",

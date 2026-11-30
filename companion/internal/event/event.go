@@ -63,7 +63,7 @@ var typeCodes = map[string]string{
 }
 
 var fields = map[string][]string{
-	"loot":       {"itemId", "quality", "count", "item", "roll", "rollValue", "more"},
+	"loot":       {"itemId", "quality", "count", "item", "roll", "rollValue", "stats", "more"},
 	"skill":      {"skill", "rank", "more"},
 	"level":      {"zone", "more"},
 	"reputation": {"faction", "standing", "more"},

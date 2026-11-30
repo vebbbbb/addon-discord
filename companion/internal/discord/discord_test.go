@@ -318,7 +318,7 @@ func TestNewTypesAndSearchTag(t *testing.T) {
 		t.Fatalf("recipe %+v", r)
 	}
 	need := Build(ev("loot", map[string]string{"item": "X", "roll": "need"}), o)
-	if need.Content != "-# Navtok · need loot" {
+	if need.Content != "-# Navtok · won roll" {
 		t.Fatal(need.Content)
 	}
 }
@@ -502,5 +502,17 @@ func TestDungeonSummaryWithoutInstanceName(t *testing.T) {
 	em := Build(ev("dungeon", map[string]string{"encounter": "The Questioner", "bosses": "5", "shotSeq": "3"}), Options{}).Embeds[0]
 	if em.Title != "5 bosses defeated" {
 		t.Fatalf("title %q", em.Title)
+	}
+}
+
+func TestLootStatsLine(t *testing.T) {
+	em := Build(ev("loot", map[string]string{"item": "Alcaz Willcrusher", "quality": "3", "roll": "need",
+		"stats": "DPS45.2,STR12,STA20,ARM180,XX9,BAD"}), Options{}).Embeds[0]
+	want := "Rare item\n**45.2** DPS · **+12** Strength · **+20** Stamina · **180** Armor"
+	if em.Description != want {
+		t.Fatalf("description %q, want %q", em.Description, want)
+	}
+	if got := Build(ev("loot", map[string]string{"item": "X", "quality": "4"}), Options{}).Embeds[0].Description; got != "Epic item" {
+		t.Fatalf("no stats: %q", got)
 	}
 }

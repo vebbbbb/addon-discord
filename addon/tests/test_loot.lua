@@ -240,3 +240,27 @@ H.test("loot: probe loot prints the ID and decision of every item rolled on", fu
   W.Fire("START_LOOT_ROLL", 7)
   H.contains(table.concat(NavtokDiscordDB.probe, "\n"), "roll [12662] = true, -- Demonic Rune (quality 2) -> a Need win would NOT post: ignored")
 end)
+
+H.test("loot: stats of the item travel as a compact list (epic and need win), nothing when unknown", function()
+  local ns = H.Boot()
+  W.items[19019] = { name = "Thunderfury", quality = 5, stats = {
+    ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 45.24, ITEM_MOD_STAMINA_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 12.2,
+    RESISTANCE0_NAME = 0 } }
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. EPIC .. ".")
+  H.contains(H.EventsOfType(ns, "loot")[1].raw, '"stats":"DPS45.2,STR12,STA20"')
+  H.Gap()
+  W.items[19019].stats = nil
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. EPIC .. ".")
+  H.ok(not H.EventsOfType(ns, "loot")[2].raw:find('"stats"'), "no stats when the client has no data")
+end)
+
+H.test("loot: stats are dropped entry by entry before the item name is cut", function()
+  local B = H.Boot().Barcode
+  local ev = { type = "loot", ts = 1764160000, seq = 12345, char = "Lynoeksaaaa", classId = 7, level = 49,
+    data = { itemId = 19019, quality = 4, count = 1, item = "Alcaz Willcrusher of the Bear", roll = "need",
+      rollValue = 52, stats = "DPS45.2,STR12,STA20,ARM180" } }
+  local payload = B.EncodePayload(ev)
+  H.ok(#payload <= B.MAX_PAYLOAD, "fits")
+  H.contains(payload, "Alcaz Willcrusher of the Bear")
+  H.ok(not payload:find("ARM180"), "last stat dropped first")
+end)

@@ -191,11 +191,36 @@ function N:Won(link, rollValue, byHistory)
   if ns.Emit("loot", {
     itemId = id, quality = quality or 1, count = 1,
     item = name or link:match("%[(.-)%]") or ("item " .. id),
-    roll = "need", rollValue = self.rollValues[id],
+    roll = "need", rollValue = self.rollValues[id], stats = N.StatsText(link),
   }, { kind = "need" }) then
     N.Remember(id)
   end
   self.rollValues[id] = nil
+end
+
+-- Compact stat list for the post ("STR12,STA20,ARM180"): the barcode has room for only a few
+-- entries, so the most interesting come first and Barcode.lua drops entries from the end.
+N.STAT_ORDER = {
+  { "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "DPS" }, { "ITEM_MOD_STRENGTH_SHORT", "STR" },
+  { "ITEM_MOD_AGILITY_SHORT", "AGI" }, { "ITEM_MOD_INTELLECT_SHORT", "INT" },
+  { "ITEM_MOD_SPIRIT_SHORT", "SPI" }, { "ITEM_MOD_STAMINA_SHORT", "STA" },
+  { "ITEM_MOD_SPELL_POWER_SHORT", "SP" }, { "ITEM_MOD_ATTACK_POWER_SHORT", "AP" },
+  { "ITEM_MOD_CRIT_RATING_SHORT", "CRT" }, { "ITEM_MOD_HIT_RATING_SHORT", "HIT" },
+  { "RESISTANCE0_NAME", "ARM" },
+}
+
+function N.StatsText(link)
+  local stats = ns.API.ItemStats(link)
+  if not stats then return nil end
+  local out = {}
+  for _, s in ipairs(N.STAT_ORDER) do
+    local v = tonumber(stats[s[1]])
+    if v and v > 0 then
+      out[#out + 1] = s[2] .. (s[2] == "DPS" and string.format("%.1f", v) or string.format("%d", math.floor(v + 0.5)))
+    end
+  end
+  if #out == 0 then return nil end
+  return table.concat(out, ",")
 end
 
 local function minQuality()
@@ -205,7 +230,7 @@ end
 function N:Post(link, count, quality, name)
   local itemId = itemIdOf(link)
   name = name or link:match("%[(.-)%]") or ("item " .. tostring(itemId))
-  if ns.Emit("loot", { itemId = itemId, quality = quality, count = count, item = name }) then
+  if ns.Emit("loot", { itemId = itemId, quality = quality, count = count, item = name, stats = N.StatsText(link) }) then
     N.Remember(itemId)
   end
 end

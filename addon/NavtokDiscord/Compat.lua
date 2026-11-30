@@ -21,6 +21,18 @@ function A.ItemInfoInstant(item)
   if C_Item and C_Item.GetItemInfoInstant then return C_Item.GetItemInfoInstant(item) end
 end
 
+-- { ITEM_MOD_*_SHORT / RESISTANCE0_NAME = value } of an item link, nil when the client has no API
+function A.ItemStats(link)
+  if not link then return nil end
+  local ok, t
+  if GetItemStats then
+    ok, t = pcall(GetItemStats, link)
+  elseif C_Item and C_Item.GetItemStats then
+    ok, t = pcall(C_Item.GetItemStats, link)
+  end
+  if ok and type(t) == "table" then return t end
+end
+
 function A.IsEquippable(item)
   if IsEquippableItem then return IsEquippableItem(item) end
   if C_Item and C_Item.IsEquippableItem then return C_Item.IsEquippableItem(item) end
