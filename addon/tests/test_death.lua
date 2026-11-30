@@ -132,3 +132,21 @@ H.test("blocked actions of this addon are recorded for /navtok errors", function
   H.eq(#ns.db.errors, 1)
   H.contains(ns.db.errors[1], "FooBar()")
 end)
+
+H.test("death: a player killer carries class and level; a mob does not", function()
+  local ns = H.Boot()
+  W.target = { name = "Gankster", hostile = true, player = true, level = 60, classFile = "MAGE" }
+  W.Fire("PLAYER_TARGET_CHANGED")
+  W.Fire("PLAYER_DEAD")
+  local raw = H.EventsOfType(ns, "death")[1].raw
+  H.contains(raw, '"killer":"Gankster"')
+  H.contains(raw, '"killerLevel":60')
+  H.contains(raw, '"killerClass":"MAGE"')
+  H.contains(raw, '"pvp":1')
+  W.Advance(30)
+  W.target = { name = "Hogger", hostile = true, level = 11 }
+  W.Fire("PLAYER_TARGET_CHANGED")
+  W.Fire("PLAYER_DEAD")
+  local raw2 = H.EventsOfType(ns, "death")[2].raw
+  H.ok(not raw2:find("killerClass") and not raw2:find("killerLevel"), "mob has no class/level")
+end)

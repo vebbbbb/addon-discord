@@ -106,6 +106,46 @@ func classColor(e *event.Event) int {
 	return colorNeutral
 }
 
+// classDisplay turns a class token (DEATHKNIGHT) into its display name (Death Knight).
+func classDisplay(token string) string {
+	switch token = strings.ToUpper(token); token {
+	case "":
+		return ""
+	case "DEATHKNIGHT":
+		return "Death Knight"
+	case "DEMONHUNTER":
+		return "Demon Hunter"
+	}
+	return titleCase(strings.ToLower(token))
+}
+
+// ansiClean keeps a name safe inside an ```ansi block: no backticks, escapes or line breaks.
+func ansiClean(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '`' || r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// pvpKillerLine: "Killed by Name (Class, Level)" with the name in red. Discord only colours text
+// inside an ```ansi block (desktop and web; clients without ANSI show the plain text).
+func pvpKillerLine(name, class string, level int) string {
+	line := "Killed by \x1b[1;31m" + ansiClean(name) + "\x1b[0m"
+	var info []string
+	if c := classDisplay(class); c != "" {
+		info = append(info, ansiClean(c))
+	}
+	if level > 0 {
+		info = append(info, fmt.Sprint(level))
+	}
+	if len(info) > 0 {
+		line += " (" + strings.Join(info, ", ") + ")"
+	}
+	return "```ansi\n" + line + "\n```"
+}
+
 func titleCase(s string) string {
 	if s == "" {
 		return s
@@ -313,8 +353,8 @@ func Build(e *event.Event, o Options) Message {
 		}
 		if e.Get("pvp") == "1" {
 			if k := e.Get("killer"); k != "" {
-				em.Title = "Killed by " + k + " (PvP)"
-				em.Description = "in " + mdEscape(where)
+				em.Title += " (PvP)"
+				em.Description = pvpKillerLine(k, e.Get("killerClass"), e.Int("killerLevel"))
 			} else {
 				em.Title += " (PvP)"
 			}

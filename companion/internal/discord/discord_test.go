@@ -302,7 +302,7 @@ func (r rewrite) RoundTrip(req *http.Request) (*http.Response, error) {
 func TestNewTypesAndSearchTag(t *testing.T) {
 	o := Options{WowheadBase: "https://www.wowhead.com/forever"}
 	pvp := Build(ev("death", map[string]string{"zone": "Arathi Highlands", "killer": "Gankster", "pvp": "1"}), o)
-	if pvp.Embeds[0].Title != "Killed by Gankster (PvP)" || pvp.Embeds[0].Color != colorLoss || pvp.Content != "-# Navtok · death pvp" {
+	if pvp.Embeds[0].Title != "Died in Arathi Highlands (PvP)" || pvp.Embeds[0].Color != colorLoss || pvp.Content != "-# Navtok · death pvp" {
 		t.Fatalf("pvp %+v %q", pvp.Embeds[0], pvp.Content)
 	}
 	mob := Build(ev("death", map[string]string{"zone": "Badlands", "killer": "Crag Coyote"}), o)
@@ -369,7 +369,7 @@ func TestPvPGroupAndDeathMilestones(t *testing.T) {
 		t.Fatalf("%q %q", w.Title, w.Description)
 	}
 	d := Build(ev("death", map[string]string{"zone": "STV", "killer": "Gankster", "pvp": "1", "deathNo": "100", "pvpDeathNo": "50"}), o).Embeds[0]
-	if d.Description != "in STV\n💀 Death #100!\n⚔️ Death #50 to another player!" {
+	if d.Description != "```ansi\nKilled by \x1b[1;31mGankster\x1b[0m\n```\n💀 Death #100!\n⚔️ Death #50 to another player!" {
 		t.Fatalf("%q", d.Description)
 	}
 	g := Build(ev("dungeon", map[string]string{"encounter": "Edwin VanCleef", "instance": "Deadmines", "group": "Veb, Kjell"}), o).Embeds[0]
@@ -482,5 +482,18 @@ func TestBGKillDeathRatio(t *testing.T) {
 	}
 	if got := get(map[string]string{"bg": "WSG", "result": "loss"}); got != "" {
 		t.Errorf("K/D without stats = %q, want none", got)
+	}
+}
+
+func TestPvPKillerLine(t *testing.T) {
+	m := Build(ev("death", map[string]string{"zone": "Searing Gorge", "killer": "Ramsi", "pvp": "1",
+		"killerClass": "DEATHKNIGHT", "killerLevel": "60"}), Options{})
+	want := "```ansi\nKilled by \x1b[1;31mRamsi\x1b[0m (Death Knight, 60)\n```"
+	if got := m.Embeds[0].Description; got != want {
+		t.Fatalf("description %q, want %q", got, want)
+	}
+	bare := Build(ev("death", map[string]string{"killer": "Ramsi`\x1b[0m", "pvp": "1"}), Options{}).Embeds[0].Description
+	if strings.Contains(bare, "`\x1b[0m`") || strings.Count(bare, "```") != 2 || strings.Contains(bare, "(") {
+		t.Fatalf("unsafe or wrong without class: %q", bare)
 	}
 }

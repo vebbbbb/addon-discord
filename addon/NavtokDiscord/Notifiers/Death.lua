@@ -32,23 +32,40 @@ local function nextCount(field, statId)
   return n
 end
 
--- name, isPlayer of a hostile unit
-local function hostileName(unit)
+-- Hostile unit: { name, player, class (token), level }. Class and level only for players.
+local function hostileInfo(unit)
   if UnitExists and UnitExists(unit) and UnitCanAttack and UnitCanAttack("player", unit) then
-    return UnitName(unit), (UnitIsPlayer and UnitIsPlayer(unit)) and true or false
+    local isPlayer = (UnitIsPlayer and UnitIsPlayer(unit)) and true or false
+    local info = { name = UnitName(unit), player = isPlayer }
+    if isPlayer then
+      if UnitClass then
+        local _, token = UnitClass(unit)
+        info.class = token
+      end
+      local lvl = UnitLevel and tonumber(UnitLevel(unit))
+      if lvl and lvl > 0 then info.level = lvl end
+    end
+    return info
   end
 end
 
+-- name, isPlayer, class token, level of whatever killed us
 function N:Killer()
+  local last = hostileInfo("target") or self.lastHostile
   if C_DeathRecap and C_DeathRecap.GetRecapEvents then
     local ok, events = pcall(C_DeathRecap.GetRecapEvents)
-    if ok and type(events) == "table" and events[1] and events[1].sourceName then
-      return events[1].sourceName
+    local e = ok and type(events) == "table" and events[1]
+    if e and e.sourceName then
+      -- the recap only names the source: a player GUID or the unit we were fighting says more
+      local guid = type(e.sourceGUID) == "string" and e.sourceGUID or nil
+      local byPlayer = guid and guid:find("^Player%-") and true or nil
+      if last and last.name == e.sourceName then
+        return e.sourceName, byPlayer or last.player, last.class, last.level
+      end
+      return e.sourceName, byPlayer
     end
   end
-  local name, isPlayer = hostileName("target")
-  if name then return name, isPlayer end
-  return self.lastHostile, self.lastHostilePlayer
+  if last then return last.name, last.player, last.class, last.level end
 end
 
 local function inBattleground()
@@ -140,7 +157,7 @@ function N:Handle()
   if ns.loginTime and GetTime() - ns.loginTime < self.LOGIN_GRACE then return end
   if self.lastDeath and GetTime() - self.lastDeath < self.REPEAT_GRACE then return end
   self.lastDeath = GetTime()
-  local killer, byPlayer = self:Killer()
+  local killer, byPlayer, kClass, kLevel = self:Killer()
   local total = nextCount("deathTotal", N.STAT_TOTAL_DEATHS)
   local pvpTotal = byPlayer and nextCount("pvpDeathTotal", N.STAT_PVP_DEATHS) or nil
   local session = self:Session()
@@ -157,9 +174,11 @@ function N:Handle()
     zone = GetRealZoneText and GetRealZoneText() or "",
     subzone = GetSubZoneText and GetSubZoneText() or "",
     killer = killer,
+    killerClass = byPlayer and kClass or nil,
+    killerLevel = byPlayer and kLevel or nil,
     pvp = (byPlayer or inPvPInstance()) and 1 or nil,
   })
-  self.lastHostile, self.lastHostilePlayer = nil, nil
+  self.lastHostile = nil
 end
 
 function N:Init()
@@ -173,10 +192,10 @@ function N:Init()
   -- (above) stamps lastSeen right before that; a crash writes nothing at all
   ns.On("PLAYER_DEAD", function() N:Handle() end)
   ns.On("PLAYER_TARGET_CHANGED", function()
-    local name, isPlayer = hostileName("target")
-    if name then N.lastHostile, N.lastHostilePlayer = name, isPlayer end
+    local info = hostileInfo("target")
+    if info then N.lastHostile = info end
   end)
-  ns.On("PLAYER_REGEN_ENABLED", function() N.lastHostile, N.lastHostilePlayer = nil, nil end)
+  ns.On("PLAYER_REGEN_ENABLED", function() N.lastHostile = nil end)
 end
 
 function N:Test()

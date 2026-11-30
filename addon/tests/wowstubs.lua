@@ -199,7 +199,11 @@ function GetAchievementInfo(id)
   if not n then return nil end
   return id, n, 0, true
 end
-function UnitClass() return W.player.class, W.player.classFile, W.player.classId end
+function UnitClass(unit)
+  local u = unit and unit ~= "player" and U(unit)
+  if u and u.classFile then return u.classFile, u.classFile, 0 end
+  return W.player.class, W.player.classFile, W.player.classId
+end
 function UnitLevel(unit)
   if unit == nil or unit == "player" then return W.player.level end
   local u = U(unit)
