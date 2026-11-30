@@ -20,7 +20,7 @@ B.TYPE_CODES = {
 
 -- Type specific payload fields, in order. Shared with the companion (internal/event/payload.go).
 B.FIELDS = {
-  loot       = { "itemId", "quality", "count", "item", "roll", "rollValue", "more" },
+  loot       = { "itemId", "quality", "count", "item", "roll", "rollValue", "gear", "more" },
   skill      = { "skill", "rank", "more" },
   level      = { "zone", "more" },
   reputation = { "faction", "standing", "more" },

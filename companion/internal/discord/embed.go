@@ -146,6 +146,57 @@ func pvpKillerLine(name, class string, level int) string {
 	return "```ansi\n" + line + "\n```"
 }
 
+var weaponTypes = map[string]string{
+	"0": "One-Handed Axe", "1": "Two-Handed Axe", "2": "Bow", "3": "Gun", "4": "One-Handed Mace",
+	"5": "Two-Handed Mace", "6": "Polearm", "7": "One-Handed Sword", "8": "Two-Handed Sword",
+	"9": "Warglaive", "10": "Staff", "13": "Fist Weapon", "14": "Weapon", "15": "Dagger",
+	"16": "Thrown", "18": "Crossbow", "19": "Wand", "20": "Fishing Pole",
+}
+
+var armorTypes = map[string]string{"1": "Cloth", "2": "Leather", "3": "Mail", "4": "Plate"}
+
+var gearSlots = map[string]string{
+	"HEAD": "Head", "NECK": "Neck", "SHOULDER": "Shoulders", "BODY": "Shirt", "CHEST": "Chest",
+	"ROBE": "Chest", "WAIST": "Waist", "LEGS": "Legs", "FEET": "Feet", "WRIST": "Wrists", "HAND": "Hands",
+	"FINGER": "Ring", "TRINKET": "Trinket", "CLOAK": "Back", "HOLDABLE": "Off Hand",
+	"WEAPONMAINHAND": "Main Hand", "WEAPONOFFHAND": "Off Hand", "TABARD": "Tabard", "RELIC": "Relic",
+}
+
+// gearName turns the barcode's "<classID>.<subclassID>.<SLOT>" into words: "One-Handed Mace",
+// "Plate Chest", "Ring", "Shield". Anything unknown gives "item".
+func gearName(g string) string {
+	parts := strings.Split(g, ".")
+	if len(parts) != 3 {
+		return "item"
+	}
+	class, sub, slot := parts[0], parts[1], parts[2]
+	switch class {
+	case "2": // weapon
+		if n, ok := weaponTypes[sub]; ok {
+			return n
+		}
+	case "4": // armor
+		if slot == "SHIELD" || sub == "6" {
+			return "Shield"
+		}
+		if slot == "TABARD" || slot == "RELIC" || sub == "5" || sub == "7" || sub == "8" || sub == "9" {
+			if s, ok := gearSlots[slot]; ok {
+				return s
+			}
+			return "item"
+		}
+		s, ok := gearSlots[slot]
+		if !ok {
+			return "item"
+		}
+		if a, ok := armorTypes[sub]; ok && (slot != "CLOAK" && slot != "FINGER" && slot != "NECK" && slot != "TRINKET") {
+			return a + " " + s
+		}
+		return s
+	}
+	return "item"
+}
+
 func titleCase(s string) string {
 	if s == "" {
 		return s
@@ -305,7 +356,7 @@ func Build(e *event.Event, o Options) Message {
 			em.Color = c
 		}
 		if n, ok := qualityNames[q]; ok {
-			em.Description = n + " item"
+			em.Description = n + " " + gearName(e.Get("gear"))
 		}
 	case "skill":
 		em.Title = fmt.Sprintf("%s skill %d", e.Get("skill"), e.Int("rank"))

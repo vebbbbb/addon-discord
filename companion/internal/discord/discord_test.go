@@ -504,3 +504,20 @@ func TestDungeonSummaryWithoutInstanceName(t *testing.T) {
 		t.Fatalf("title %q", em.Title)
 	}
 }
+
+func TestGearName(t *testing.T) {
+	for in, want := range map[string]string{
+		"2.4.WEAPON": "One-Handed Mace", "2.5.2HWEAPON": "Two-Handed Mace", "2.15.WEAPONMAINHAND": "Dagger",
+		"4.4.CHEST": "Plate Chest", "4.2.ROBE": "Leather Chest", "4.1.LEGS": "Cloth Legs",
+		"4.0.FINGER": "Ring", "4.0.CLOAK": "Back", "4.6.SHIELD": "Shield", "4.0.TRINKET": "Trinket",
+		"4.0.HOLDABLE": "Off Hand", "": "item", "junk": "item", "2.99.WEAPON": "item",
+	} {
+		if got := gearName(in); got != want {
+			t.Errorf("gearName(%q) = %q, want %q", in, got, want)
+		}
+	}
+	em := Build(ev("loot", map[string]string{"item": "Alcaz Willcrusher", "quality": "3", "roll": "need", "gear": "2.4.WEAPON"}), Options{}).Embeds[0]
+	if em.Description != "Rare One-Handed Mace" {
+		t.Fatalf("description %q", em.Description)
+	}
+}

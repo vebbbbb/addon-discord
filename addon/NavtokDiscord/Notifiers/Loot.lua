@@ -191,11 +191,21 @@ function N:Won(link, rollValue, byHistory)
   if ns.Emit("loot", {
     itemId = id, quality = quality or 1, count = 1,
     item = name or link:match("%[(.-)%]") or ("item " .. id),
-    roll = "need", rollValue = self.rollValues[id],
+    roll = "need", rollValue = self.rollValues[id], gear = N.GearText(link),
   }, { kind = "need" }) then
     N.Remember(id)
   end
   self.rollValues[id] = nil
+end
+
+-- Gear type for the post, locale independent: "<classID>.<subclassID>.<SLOT>", e.g. "2.4.WEAPON"
+-- (one-handed mace) or "4.4.CHEST" (plate chest). The companion turns it into words.
+function N.GearText(link)
+  local _, _, _, equipLoc, _, classID, subID = ns.API.ItemInfoInstant(link)
+  classID = tonumber(classID)
+  if (classID ~= 2 and classID ~= 4) or type(equipLoc) ~= "string" or equipLoc == "" then return nil end
+  local slot = equipLoc:gsub("^INVTYPE_", "")
+  return classID .. "." .. (tonumber(subID) or 0) .. "." .. slot
 end
 
 local function minQuality()
@@ -205,7 +215,7 @@ end
 function N:Post(link, count, quality, name)
   local itemId = itemIdOf(link)
   name = name or link:match("%[(.-)%]") or ("item " .. tostring(itemId))
-  if ns.Emit("loot", { itemId = itemId, quality = quality, count = count, item = name }) then
+  if ns.Emit("loot", { itemId = itemId, quality = quality, count = count, item = name, gear = N.GearText(link) }) then
     N.Remember(itemId)
   end
 end

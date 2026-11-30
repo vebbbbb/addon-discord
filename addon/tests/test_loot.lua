@@ -240,3 +240,25 @@ H.test("loot: probe loot prints the ID and decision of every item rolled on", fu
   W.Fire("START_LOOT_ROLL", 7)
   H.contains(table.concat(NavtokDiscordDB.probe, "\n"), "roll [12662] = true, -- Demonic Rune (quality 2) -> a Need win would NOT post: ignored")
 end)
+
+H.test("loot: gear type travels as classID.subclassID.SLOT for weapons and armor only", function()
+  local ns = H.Boot()
+  W.items[19019] = { name = "Thunderfury", quality = 5, equipLoc = "INVTYPE_WEAPON", classID = 2, subclassID = 4 }
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. EPIC .. ".")
+  H.contains(H.EventsOfType(ns, "loot")[1].raw, '"gear":"2.4.WEAPON"')
+  H.Gap()
+  W.items[19019].classID, W.items[19019].equipLoc = 15, ""
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. EPIC .. ".")
+  H.ok(not H.EventsOfType(ns, "loot")[2].raw:find('"gear"'), "no gear for other item classes")
+end)
+
+H.test("loot: a typical need win with gear type fits the barcode without cutting the item name", function()
+  local B = H.Boot().Barcode
+  local ev = { type = "loot", ts = 1764160000, seq = 12345, char = "Lynøkså", classId = 7, level = 49,
+    data = { itemId = 19019, quality = 3, count = 1, item = "Alcaz Willcrusher", roll = "need",
+      rollValue = 52, gear = "2.4.WEAPON" } }
+  local payload = B.EncodePayload(ev)
+  H.ok(#payload <= B.MAX_PAYLOAD, "fits: " .. #payload)
+  H.contains(payload, "Alcaz Willcrusher")
+  H.contains(payload, "2.4.WEAPON")
+end)

@@ -82,7 +82,7 @@ posted.
 
 | code | type | fields 7… (in order) | shortened first when > 96 bytes |
 |---|---|---|---|
-| `L` | loot | itemId, quality, count, item, roll (`need` or empty), rollValue | item |
+| `L` | loot | itemId, quality, count, item, roll (`need` or empty), rollValue, gear (`<classID>.<subclassID>.<SLOT>`, e.g. `2.4.WEAPON` = one-handed mace) | item |
 | `S` | skill | skill, rank | skill |
 | `V` | level | zone | zone |
 | `R` | reputation | faction, standing (1..8) | faction |
