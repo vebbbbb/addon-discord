@@ -122,7 +122,12 @@ function C.Handle(msg)
 end
 
 SLASH_NAVTOK1 = "/navtok"
-SlashCmdList = SlashCmdList or {}
-SlashCmdList["NAVTOK"] = function(msg)
-  if not ns.Safe("/navtok", C.Handle, msg) then ns.Print("that command failed - /navtok errors shows why") end
+-- Only ever add a KEY to Blizzard's SlashCmdList. Assigning the global itself (even to the same
+-- table: "SlashCmdList = SlashCmdList or {}") taints the variable that Blizzard's chat code reads
+-- on every command, so /run, /dump and macros with protected calls (/tm, ...) were blocked with
+-- "NavtokDiscord has been blocked from an action only available to the Blizzard UI".
+if SlashCmdList then
+  SlashCmdList["NAVTOK"] = function(msg)
+    if not ns.Safe("/navtok", C.Handle, msg) then ns.Print("that command failed - /navtok errors shows why") end
+  end
 end

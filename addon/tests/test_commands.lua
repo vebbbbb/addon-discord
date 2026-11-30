@@ -32,3 +32,13 @@ H.test("commands: test <type> works for every notifier and marks test", function
   W.Advance(2.2 * #ns.notifierOrder + 2)
   H.eq(#W.screenshots, #ns.notifierOrder, "every test event screenshotted")
 end)
+
+H.test("commands: never assigns Blizzard's SlashCmdList global (that taints every chat command)", function()
+  for _, file in ipairs({ "Commands.lua", "Options.lua" }) do
+    local f = assert(io.open(H.addonDir .. "/" .. file, "r"))
+    local src = f:read("*a")
+    f:close()
+    H.ok(not src:find("\nSlashCmdList%s*=[^=]"), file .. " assigns the SlashCmdList global")
+    H.ok(not src:find("\nUISpecialFrames%s*=[^=]"), file .. " assigns the UISpecialFrames global")
+  end
+end)

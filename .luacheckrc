@@ -3,10 +3,11 @@
 std = "lua51"
 max_line_length = 130
 globals = {
-  "NavtokDeathLines", "NavtokDiscordDB", "SLASH_NAVTOK1", "SlashCmdList",
-  "UISpecialFrames",
+  "NavtokDeathLines", "NavtokDiscordDB", "SLASH_NAVTOK1",
 }
 read_globals = {
+  -- Blizzard tables: add keys to them, never assign the global itself (taints Blizzard code)
+  "SlashCmdList", "UISpecialFrames",
   "Ambiguate", "CLOSE", "COMBATLOG_HONORGAIN", "C_ChatInfo", "C_Container", "C_DeathRecap",
   "C_Item", "C_LootHistory", "C_MajorFactions", "C_QuestLog", "C_Reputation", "C_SkillInfo",
   "C_SpellBook", "C_Timer", "CreateFrame", "DEFAULT_CHAT_FRAME", "DUNGEON", "Enum",
