@@ -497,3 +497,10 @@ func TestPvPKillerLine(t *testing.T) {
 		t.Fatalf("unsafe or wrong without class: %q", bare)
 	}
 }
+
+func TestDungeonSummaryWithoutInstanceName(t *testing.T) {
+	em := Build(ev("dungeon", map[string]string{"encounter": "The Questioner", "bosses": "5", "shotSeq": "3"}), Options{}).Embeds[0]
+	if em.Title != "5 bosses defeated" {
+		t.Fatalf("title %q", em.Title)
+	}
+}

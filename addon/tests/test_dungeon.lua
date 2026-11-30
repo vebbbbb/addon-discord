@@ -133,3 +133,11 @@ H.test("dungeon: leaving in combat asks only when combat ends", function()
   W.Fire("PLAYER_REGEN_ENABLED")
   H.eq(#W.popups, 1, "asked after combat")
 end)
+
+H.test("dungeon: an empty instance name right after zoning falls back to the zone name, and is filled in later", function()
+  local ns = H.Boot()
+  W.zone = "Blackrock Depths"
+  enter("", "party", 230)
+  W.Fire("ENCOUNTER_END", 9001, "Some Boss", 0, 5, 1)
+  H.contains(H.EventsOfType(ns, "dungeon")[1].raw, '"instance":"Blackrock Depths"')
+end)

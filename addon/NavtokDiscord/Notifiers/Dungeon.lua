@@ -17,6 +17,10 @@ local function where()
   if not GetInstanceInfo then return nil end
   local name, itype, _, _, _, _, _, mapId = GetInstanceInfo()
   if itype == "party" or itype == "raid" then
+    -- right after zoning in the client can still return an empty name
+    if type(name) ~= "string" or name == "" then
+      name = GetRealZoneText and GetRealZoneText() or ""
+    end
     return { map = tostring(mapId or name), instance = name, kind = itype == "raid" and "raid" or "dungeon" }
   end
 end
@@ -88,6 +92,7 @@ function N:Zone()
   local here = where()
   local run = self:Run()
   if run and here and here.map == run.map then
+    if (run.instance or "") == "" then run.instance = here.instance end -- name was not known yet
     run.away = nil -- back inside (runback after a death, or /reload)
     return
   end

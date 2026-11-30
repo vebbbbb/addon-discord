@@ -444,11 +444,14 @@ func Build(e *event.Event, o Options) Message {
 		boss, inst := e.Get("encounter"), e.Get("instance")
 		n := e.Int("bosses")
 		if e.Get("shotSeq") != "" { // summary when leaving an instance without a known final boss
-			em.Title = fmt.Sprintf("%s: %d boss", inst, n)
+			em.Title = fmt.Sprintf("%d boss", n)
 			if n != 1 {
 				em.Title += "es"
 			}
 			em.Title += " defeated"
+			if inst != "" {
+				em.Title = inst + ": " + em.Title
+			}
 			if boss != "" {
 				em.Description = "Last: " + mdEscape(boss)
 			}
