@@ -64,6 +64,9 @@ func SingleInstance(wait time.Duration) bool {
 	}
 }
 
+// StopRunning is only used by the Linux "--update" command; Windows updates go through the tray.
+func StopRunning(time.Duration) (stopped, running bool) { return false, false }
+
 // Restart starts a new NAVTOK process (after an update); the caller then quits.
 func Restart() error {
 	exe, err := os.Executable()

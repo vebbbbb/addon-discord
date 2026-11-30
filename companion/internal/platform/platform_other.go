@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -70,6 +71,9 @@ func SingleInstance(wait time.Duration) bool {
 	for {
 		if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
 			lockFile = f // keep it open for the life of the process
+			// the pid lets "navtok --update" stop this instance and start the new version
+			_ = f.Truncate(0)
+			_, _ = f.WriteAt([]byte(strconv.Itoa(os.Getpid())), 0)
 			return true
 		}
 		if time.Now().After(deadline) {
@@ -78,6 +82,48 @@ func SingleInstance(wait time.Duration) bool {
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
+}
+
+// StopRunning stops a NAVTOK that is running in the background (it holds navtok.lock) and waits
+// up to timeout for it to exit. stopped: it was running and has exited; running: it is still there
+// (for example an older version that does not record its pid in the lock file).
+func StopRunning(timeout time.Duration) (stopped, running bool) {
+	dir, err := config.Dir()
+	if err != nil {
+		return false, false
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "navtok.lock"), os.O_RDWR, 0o600)
+	if err != nil {
+		return false, false
+	}
+	defer f.Close()
+	free := func() bool {
+		if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
+			_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+			return true
+		}
+		return false
+	}
+	if free() {
+		return false, false
+	}
+	b := make([]byte, 32)
+	n, _ := f.ReadAt(b, 0)
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(b[:n])))
+	if pid <= 1 || pid == os.Getpid() {
+		return false, true
+	}
+	if syscall.Kill(pid, syscall.SIGTERM) != nil {
+		return false, true
+	}
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if free() {
+			return true, false
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return false, true
 }
 
 // Restart starts a new process with the same binary.

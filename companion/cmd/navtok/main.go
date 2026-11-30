@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
@@ -61,6 +62,7 @@ func main() {
 		showVer   = flag.Bool("version", false, "print the version")
 		restarted = flag.Bool("restarted", false, "internal: started by an update, wait for the old process")
 		doUpdate  = flag.Bool("update", false, "download the newest NAVTOK from GitHub Releases and exit")
+		instOnly  = flag.Bool("install-addon", false, "copy the addon into the WoW folder(s) and exit")
 	)
 	flag.Parse()
 	if *showVer {
@@ -76,7 +78,8 @@ func main() {
 		case tag == "":
 			fmt.Println("NAVTOK is up to date (" + version + ")")
 		default:
-			fmt.Println("updated to " + tag + "; restart NAVTOK (log out and in, or run it again) and /reload in WoW")
+			fmt.Println("updated to " + tag)
+			finishUpdate()
 		}
 		return
 	}
@@ -108,7 +111,7 @@ func main() {
 	if *restarted {
 		wait = 20 * time.Second
 	}
-	if !platform.SingleInstance(wait) {
+	if !*instOnly && !platform.SingleInstance(wait) {
 		logx.Printf("already running, exiting")
 		if !*restarted && tray.Available() {
 			platform.ShowInfo("NAVTOK is already running.\n\nLook for its icon in the tray (click ^ next to the clock).")
@@ -151,6 +154,10 @@ func main() {
 
 	problems := notify.New(platform.Notify)
 	installAddon(clients, problems)
+	if *instOnly {
+		fmt.Println("the NavtokDiscord addon is installed; type /reload in WoW")
+		return
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -319,4 +326,31 @@ func fatal(msg string) {
 	logx.Printf("fatal: %s", msg)
 	platform.ShowError(msg)
 	os.Exit(1)
+}
+
+// finishUpdate runs after "navtok --update" replaced the program file. A NAVTOK that runs in the
+// background still has the old version (and its old embedded addon) in memory, so it is stopped
+// and the new one started, which installs the new addon at start. When nothing runs, or the
+// running one cannot be stopped, the new program installs the addon on its own.
+func finishUpdate() {
+	exe, err := os.Executable()
+	if err != nil {
+		fmt.Println("restart NAVTOK (log out and in) and type /reload in WoW")
+		return
+	}
+	stopped, running := platform.StopRunning(8 * time.Second)
+	if stopped {
+		if err := platform.Detach(); err == nil {
+			fmt.Println("NAVTOK was restarted in the background with the new version and the addon was updated; type /reload in WoW")
+			return
+		}
+	}
+	cmd := exec.Command(exe, "--install-addon")
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		fmt.Println("could not install the addon:", err, "- start NAVTOK once to do it")
+	}
+	if running || stopped {
+		fmt.Println("NAVTOK itself still runs the old version: log out and in (or stop it with 'pkill navtok' and start it again)")
+	}
 }

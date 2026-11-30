@@ -32,7 +32,7 @@ breaks, and only once per problem.
 3. **Log in to WoW Forever** (or `/reload`).
 
 Differences from Windows: there is no tray icon, and problems show as desktop notifications.
-Update with `navtok --update` (then log out and in). Test with `navtok --console --dry-run`.
+Update with `navtok --update`: it replaces the program, stops the running background copy, starts the new one and installs the new addon (then type `/reload` in WoW). If an older copy that cannot be stopped automatically is running, it says so: log out and in once (or `pkill navtok` and start it again). Test with `navtok --console --dry-run`.
 Settings, state and log live in `~/.config/NAVTOK/`.
 
 ## What gets posted

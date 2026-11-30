@@ -24,7 +24,7 @@ webhook in real time (target: under 2 s), each with a screenshot.
   `~/.config/autostart/navtok.desktop` instead of the Run key).
 * Linux (`navtok-linux-amd64`): same code, no tray. First run in a terminal (stdin prompts), then
   `platform.Detach` re-execs in a new session; WoW is found in Wine/Lutris/Steam/Bottles/Heroic
-  prefixes (`wowdetect/roots_other.go`); plan B is Windows-only; `--update` replaces the button.
+  prefixes (`wowdetect/roots_other.go`); plan B is Windows-only; `--update` replaces the button: it swaps the exe, stops the running instance (pid in `navtok.lock`), starts the new one (which installs the addon) or runs `--install-addon`.
 * Anything uncertain about Forever goes in **VERIFY.md**; it is never assumed silently.
 
 ## Repository layout
