@@ -171,10 +171,10 @@ late posts a ` (late)` suffix.
 
 ## Barcode (summary; the full spec is docs/barcode.md)
 
-* 77 × 13 modules plus a 2-module white quiet zone, 8 physical px per module (648 × 136 px),
+* 123 × 13 modules plus a 2-module white quiet zone, 6 physical px per module (762 × 102 px),
   in the top-right corner by default.
 * L finder (left column and bottom row solid), clock tracks (top row and right column).
-* Frame: `"NV" | ver=1 | len | payload ≤ 96 | CRC-16/CCITT-FALSE` (big endian), row-major,
+* Frame: `"NV" | ver=1 | len | payload ≤ 160 | CRC-16/CCITT-FALSE` (big endian), row-major,
   MSB first, padded `EC 11`.
 * Payload: fields separated by `0x1F`:
   `code, flags, ts, seq, char, classId, level, <type fields>`.

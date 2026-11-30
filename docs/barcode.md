@@ -12,9 +12,9 @@ Encoder: `addon/NavtokDiscord/Barcode.lua`. Decoder (and a mirror encoder for te
 
 | item | value |
 |---|---|
-| modules | **77 columns × 13 rows** |
+| modules | **123 columns × 13 rows** (v1.2.1+; earlier releases: 77 columns) |
 | quiet zone | 2 white modules on every side (drawn by the addon, part of the frame) |
-| total size | 81 × 17 modules = **648 × 136 px** at the default 8 px module |
+| total size | 127 × 17 modules = **762 × 102 px** at the default 6 px module (earlier releases: 81 × 17 = 648 × 136 px at 8 px) |
 | module size | `blockSize` setting, default **8 physical pixels** |
 | colours | pure black `#000` on pure white `#FFF`, fully opaque |
 | position | flush with the configured screen corner (default top-right, `/navtok position`) |
@@ -35,7 +35,7 @@ r=12 █████████████████████████
 The layout borrows Data Matrix's "L finder plus clock tracks":
 
 * **Left column (c = 0) and bottom row (r = 12) are solid black.**
-* **Top row (r = 0):** black where `c` is even. 77 is odd, so it starts and ends black.
+* **Top row (r = 0):** black where `c` is even. 123 is odd, so it starts and ends black.
 * **Right column (c = 76):** black where `(12 - r)` is even. That makes it black at the top and
   bottom corners and alternating in between.
 * **Data** fills rows 1..11 × columns 1..75 row-major, from top-left to bottom-right, most
@@ -47,7 +47,7 @@ The layout borrows Data Matrix's "L finder plus clock tracks":
 offset  size  value
 0       2     "N" "V"            (0x4E 0x56)
 2       1     version            (1)
-3       1     length N           (0..96)
+3       1     length N           (0..160)
 4       N     payload            (UTF-8 text, see below)
 4+N     2     CRC-16, big endian
 ```
@@ -57,7 +57,7 @@ offset  size  value
   `CRC("123456789") = 0x29B1`.
 * After the frame, the 103-byte capacity is padded with `0xEC 0x11 0xEC 0x11 …`. The last
   (825th) bit is 0.
-* Maximum frame: 2 + 1 + 1 + 96 + 2 = 102 bytes = 816 bits, which fits in 825.
+* Maximum frame: 2 + 1 + 1 + 160 + 2 = 166 bytes = 1328 bits, which fits in 1331 (11 × 121).
 
 ## Payload v1
 
@@ -80,7 +80,7 @@ The event id is `<time>.<seq>`, and the dedupe key is `<char>|<time>.<seq>`. The
 written to SavedVariables, which is how the late path recognises events that were already
 posted.
 
-| code | type | fields 7… (in order) | shortened first when > 96 bytes |
+| code | type | fields 7… (in order) | shortened first when > 160 bytes |
 |---|---|---|---|
 | `L` | loot | itemId, quality, count, item, roll (`need` or empty), rollValue, gear (`<classID>.<subclassID>.<SLOT>`, e.g. `2.4.WEAPON` = one-handed mace) | item |
 | `S` | skill | skill, rank | skill |
@@ -101,7 +101,7 @@ Every type ends with one more field, `more`: extra lines of events merged into t
 (Merge.lua), separated by `"; "`. Trailing empty fields are left out of the payload; the decoder
 treats missing fields as empty.
 
-If the payload is longer than 96 bytes, `more` loses whole lines from the end first (legacy:
+If the payload is longer than 160 bytes, `more` loses whole lines from the end first (legacy:
 after `group`); then the free-text fields in the right-hand column are shortened in that order, never splitting a UTF-8 sequence. The character name is shortened only
 as a last resort; the companion's dedupe treats a shortened name as a prefix match. The full
 text is always available in SavedVariables.
@@ -144,7 +144,7 @@ client supports it.
    * `none`: leave the image as it is.
 
 Because the grid size is measured rather than assumed, the decoder tolerates a module size
-other than 8 px: other `blockSize` values, a UI that wasn't pixel-perfect, or a screenshot that
+other than 6 px: other `blockSize` values, a UI that wasn't pixel-perfect, or a screenshot that
 was scaled.
 
 ## Robustness (tests)
@@ -152,7 +152,7 @@ was scaled.
 `companion/internal/barcode/decode_test.go` renders the code exactly like the addon and places
 it on a busy synthetic scene in every corner and in the middle. It then rescales the scene by
 0.93, 1.07 or 1.25 (bilinear), JPEG-compresses it at quality **50, 75 and 95** and decodes it,
-for module sizes 6, 8 and 10 px and payloads of 0, 1, typical and 96 bytes. It also checks
+for module sizes 6, 8 and 10 px and payloads of 0, 1, typical and 160 bytes. It also checks
 quality 20–45 (at least 5 of 6 must decode), that scenes without a code produce no false
 positive, and that a frame with a bad CRC is rejected. Decoding a 1080p JPEG takes about
 0.07 ms once it is in memory.
@@ -172,3 +172,11 @@ luajit addon/tests/gen_fixture.lua     # rewrites addon/tests/fixtures/barcode_v
 * CI regenerates the fixture and fails on any diff.
 
 Any format change needs a new `VERSION` and a new fixture file.
+
+## Geometry change in v1.2.1
+
+The barcode went from 77 × 13 modules at 8 px (648 × 136 px) to 123 × 13 modules at 6 px
+(762 × 102 px): room for 160 payload bytes instead of 96, and 34 px less screenshot height
+(the companion crops the full top rows). `VERSION` stays 1: the frame format is unchanged and the
+decoder measures the grid, so a new companion reads both sizes. The addon moves the old saved
+default `blockSize = 8` to 6 once (settings version 3); a size the player chose is kept.

@@ -86,9 +86,10 @@ H.test("merge: the barcode keeps whole extra lines when space runs out", functio
   local ns = H.Boot()
   local ev = { type = "loot", ts = 1764160000, seq = 1, char = "Testchar", classId = 1, level = 60,
     data = { itemId = 19019, quality = 5, count = 1, item = "Thunderfury, Blessed Blade of the Windseeker",
-      more = "Mining 225; Reached level 60; Exalted with Timbermaw Hold" } }
+      more = "Mining 225; Reached level 60; Exalted with Timbermaw Hold; Reached level 61; Mining 300; "
+        .. "Exalted with Argent Dawn; Reached level 62; Exalted with Cenarion Circle" } }
   local p = ns.Barcode.EncodePayload(ev)
-  H.ok(#p <= 96)
-  H.ok(not p:find("Timbermaw", 1, true), "last line dropped whole")
+  H.ok(#p <= ns.Barcode.MAX_PAYLOAD)
+  H.ok(not p:find("Cenarion", 1, true), "last line dropped whole")
   H.ok(not p:find("; $"), "no dangling separator")
 end)

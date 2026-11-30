@@ -27,7 +27,7 @@ H.test("barcode: finder and clock tracks", function()
   H.ok((R - 2) * (C - 2) >= (B.MAX_PAYLOAD + 6) * 8, "capacity fits max frame")
 end)
 
-H.test("barcode: payload fields and truncation to 96 bytes (utf-8 safe)", function()
+H.test("barcode: payload fields and truncation to 160 bytes (utf-8 safe)", function()
   local ns = H.Boot()
   local B = ns.Barcode
   local p = B.EncodePayload({ type = "skill", ts = 5, seq = 1, char = "A", classId = 1, level = 2,
@@ -36,7 +36,7 @@ H.test("barcode: payload fields and truncation to 96 bytes (utf-8 safe)", functi
   local long = string.rep("é", 80)
   local p2 = B.EncodePayload({ type = "death", test = true, ts = 1764160000, seq = 12345, char = "Ünïcödé", classId = 4,
     level = 60, data = { zone = long, subzone = long, killer = long } })
-  H.ok(#p2 <= 96, "fits: " .. #p2)
+  H.ok(#p2 <= B.MAX_PAYLOAD and #p2 >= B.MAX_PAYLOAD - 3, "fits: " .. #p2)
   H.ok(p2:sub(2, 3) == "\31T", "test flag")
   -- valid utf-8: no dangling lead bytes at the end of any field
   for field in (p2 .. "\31"):gmatch("(.-)\31") do
@@ -69,8 +69,8 @@ H.test("barcode: pixel-perfect drawing uses physical height", function()
   ns.Barcode.Show(ns.Barcode.GridForEvent(FIXTURE_EVENT))
   local f = _G.NavtokDiscordBarcode
   H.ok(math.abs(f.scale - 768 / 1440) < 1e-9, "scale = 768/physH")
-  H.eq(f.w, (77 + 4) * 8)
-  H.eq(f.h, (13 + 4) * 8)
+  H.eq(f.w, (ns.Barcode.COLS + 4) * 6)
+  H.eq(f.h, (13 + 4) * 6)
   H.eq(f.points[1][1], "TOPRIGHT")
   H.eq(f.parent, nil, "no parent: survives Alt+Z")
   ns.Barcode.Hide()

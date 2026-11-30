@@ -17,8 +17,8 @@ const (
 	BottomRight = "bottom-right"
 )
 
-// BandW and BandH bound the captured band in pixels (the barcode is 81x17 modules = 648x136 px
-// at 8 px modules; leave room for larger module sizes).
+// BandW and BandH bound the captured band in pixels (the barcode is 127x17 modules = 762x102 px
+// at 6 px modules, 1016x136 px at 8 px; leave room for larger module sizes).
 const (
 	BandW = 1100
 	BandH = 300

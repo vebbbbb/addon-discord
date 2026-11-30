@@ -8,9 +8,9 @@ ns.Barcode = B
 
 B.VERSION = 1
 B.ROWS = 13
-B.COLS = 77
+B.COLS = 123
 B.QUIET = 2              -- quiet zone (white) in modules on each side
-B.MAX_PAYLOAD = 96
+B.MAX_PAYLOAD = 160
 B.SEP = "\31"            -- ASCII unit separator between payload fields
 
 B.TYPE_CODES = {
@@ -247,7 +247,7 @@ end
 function B.Show(grid)
   ensureFrame()
   local s = ns.settings or ns.DEFAULTS
-  local px = math.max(2, math.floor(tonumber(s.blockSize) or 8))
+  local px = math.max(2, math.floor(tonumber(s.blockSize) or 6))
   local physH = B.PhysicalHeight()
   frame:SetScale(768 / physH)
   local R, C, Q = B.ROWS, B.COLS, B.QUIET

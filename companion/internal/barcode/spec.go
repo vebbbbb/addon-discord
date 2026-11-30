@@ -5,10 +5,10 @@ package barcode
 const (
 	Version    = 1
 	Rows       = 13
-	Cols       = 77
-	Quiet      = 2  // white modules around the code
-	MaxPayload = 96 // bytes
-	ModulePx   = 8  // default module size in physical pixels
+	Cols       = 123
+	Quiet      = 2   // white modules around the code
+	MaxPayload = 160 // bytes
+	ModulePx   = 6   // default module size in physical pixels
 )
 
 var magic = [2]byte{'N', 'V'}

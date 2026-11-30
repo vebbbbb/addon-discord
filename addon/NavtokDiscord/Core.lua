@@ -17,7 +17,7 @@ local DEFAULTS = {
   hideChat = true,         -- hide chat frames for the screenshot frame
   hideFrames = {},         -- extra frame names to hide for screenshots (e.g. a chat addon's window)
   debug = false,
-  blockSize = 8,           -- barcode module size in PHYSICAL pixels
+  blockSize = 6,           -- barcode module size in PHYSICAL pixels
   mode = "screenshot",     -- "screenshot" (plan A) | "band" (plan B: no Screenshot(), barcode held visible)
   bandHoldSeconds = 0.6,   -- plan B: how long the barcode stays visible
   holdFrames = 1,          -- frames to keep the barcode after Screenshot() before hiding it
@@ -209,6 +209,12 @@ local function InitDB()
   if (db.settingsVersion or 1) < 2 then
     if db.settings.needMinQuality == 0 then db.settings.needMinQuality = 3 end
     db.settingsVersion = 2
+  end
+  -- 3 = the barcode is wider (123 columns) and drawn with 6 px modules (was 77 columns, 8 px):
+  -- the old default is moved, a size the player chose themselves is left alone
+  if (db.settingsVersion or 1) < 3 then
+    if db.settings.blockSize == 8 then db.settings.blockSize = 6 end
+    db.settingsVersion = 3
   end
   db.chars = db.chars or {}
   db.probe = db.probe or {}
