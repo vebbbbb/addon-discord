@@ -303,14 +303,17 @@ end
 -- modern tooltip API: lines from W.items[id].tooltip (list of strings); "Equip:" lines get the
 -- ItemSpellTriggerOnEquip type
 ITEM_SPELL_TRIGGER_ONEQUIP = "Equip:"
-TooltipUtil = { SurfaceArgs = function() end }
+-- real value from Blizzard's TooltipInfoSharedDocumentation (forever branch); TooltipUtil.SurfaceArgs is
+-- optional in the addon (not found in the forever branch sources), so the stub has none
+Enum = Enum or {}
+Enum.TooltipDataLineType = { ItemSpellTriggerOnEquip = 45 }
 C_TooltipInfo = { GetHyperlink = function(link)
   local id = tonumber(tostring(link):match("item:(%d+)")) or tonumber(link)
   local it = W.items[id]
   if not (it and it.tooltip) then return nil end
   local lines = {}
   for i, t in ipairs(it.tooltip) do
-    lines[i] = { leftText = t, type = t:find("^Equip:") and 5 or 0 }
+    lines[i] = { leftText = t, type = t:find("^Equip:") and 45 or 0 }
   end
   return { lines = lines }
 end }
