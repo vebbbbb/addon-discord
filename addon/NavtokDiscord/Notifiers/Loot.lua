@@ -29,6 +29,26 @@ function N:BuildPatterns()
   if LOOT_ITEM_SELF then
     self.patterns[#self.patterns + 1] = { pattern = ns.FormatToPattern(LOOT_ITEM_SELF), multiple = false }
   end
+  -- "You receive item: X" (trades, quest rewards, mail, vendors): only used right after a trade
+  self.pushed = {}
+  if LOOT_ITEM_PUSHED_SELF_MULTIPLE then
+    self.pushed[#self.pushed + 1] = { pattern = ns.FormatToPattern(LOOT_ITEM_PUSHED_SELF_MULTIPLE), multiple = true }
+  end
+  if LOOT_ITEM_PUSHED_SELF then
+    self.pushed[#self.pushed + 1] = { pattern = ns.FormatToPattern(LOOT_ITEM_PUSHED_SELF), multiple = false }
+  end
+end
+
+N.TRADE_WINDOW = 8 -- seconds after both sides accepted a trade in which "You receive item" is a trade
+
+-- Returns link, count for a "You receive item" message that arrives right after a completed trade.
+function N:ParseTraded(msg)
+  if not (self.tradeAt and GetTime() - self.tradeAt <= self.TRADE_WINDOW) then return end
+  if not self.pushed then self:BuildPatterns() end
+  for _, p in ipairs(self.pushed) do
+    local link, count = msg:match(p.pattern)
+    if link then return link, p.multiple and tonumber(count) or 1 end
+  end
 end
 
 -- Returns link, count for a loot message about the player, or nil.
@@ -371,7 +391,13 @@ function N:Init()
     N:ProbeRaw("CHAT_MSG_LOOT", msg)
     if N:HandleRoll(msg) then return end
     local link, count = N:Parse(msg)
+    if not link then link, count = N:ParseTraded(msg) end -- an epic received by trade
     if link then N:Handle(link, count) end
+  end)
+  -- both sides accepted: items received in the next seconds came from the trade
+  ns.On("TRADE_ACCEPT_UPDATE", function(_, player, target)
+    local function yes(v) return v == true or (tonumber(v) or 0) ~= 0 end
+    if yes(player) and yes(target) then N.tradeAt = GetTime() end
   end)
   -- roll messages may arrive on another chat type in Forever
   ns.On("CHAT_MSG_SYSTEM", function(_, msg)

@@ -315,3 +315,20 @@ H.test("loot: LOOT_ITEM_ROLL_WON (modern client) with rollType Need posts once w
   H.contains(ev[1].raw, '"roll":"need"')
   H.contains(ev[1].raw, '"rollValue":87')
 end)
+
+H.test("loot: an epic received by trade posts, but only right after a completed trade", function()
+  local ns = H.Boot()
+  W.items[19019] = { name = "Thunderfury", quality = 5 }
+  W.Fire("CHAT_MSG_LOOT", "You receive item: " .. EPIC .. ".") -- a vendor / quest / mail item
+  H.eq(#H.EventsOfType(ns, "loot"), 0, "not a trade")
+  W.Fire("TRADE_ACCEPT_UPDATE", 1, 0) -- only we accepted so far
+  W.Fire("CHAT_MSG_LOOT", "You receive item: " .. EPIC .. ".")
+  H.eq(#H.EventsOfType(ns, "loot"), 0, "trade not completed")
+  W.Fire("TRADE_ACCEPT_UPDATE", 1, 1)
+  W.Fire("CHAT_MSG_LOOT", "You receive item: " .. EPIC .. ".")
+  H.eq(#H.EventsOfType(ns, "loot"), 1, "received by trade")
+  H.Gap()
+  W.Advance(20)
+  W.Fire("CHAT_MSG_LOOT", "You receive item: " .. EPIC .. ".") -- long after the trade
+  H.eq(#H.EventsOfType(ns, "loot"), 1, "trade window over")
+end)

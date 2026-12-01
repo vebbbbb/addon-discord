@@ -25,7 +25,7 @@ read_globals = {
   "GetRealZoneText", "GetRealmName", "GetScreenHeight", "GetScreenWidth", "GetSkillLineInfo",
   "GetStatistic", "GetSubZoneText", "GetTime", "GetTitleText", "InCombatLockdown",
   "IsEquippableItem", "IsInGroup", "IsInInstance", "IsInRaid", "IsPlayerSpell", "IsSpellKnown",
-  "LOOT_ITEM_SELF", "LOOT_ROLL_TYPE_NEED", "LOOT_ITEM_SELF_MULTIPLE", "MAX_BATTLEFIELD_QUEUES", "NO", "NUM_BAG_SLOTS",
+  "LOOT_ITEM_PUSHED_SELF", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ROLL_TYPE_NEED", "LOOT_ITEM_SELF_MULTIPLE", "MAX_BATTLEFIELD_QUEUES", "NO", "NUM_BAG_SLOTS",
   "NUM_CHAT_WINDOWS", "RAID", "RegisterAddonMessagePrefix", "RequestBattlefieldScoreData",
   "RollOnLoot", "SKILL_RANK_UP", "Screenshot", "SendAddonMessage",
   "UIParent", "UnitCanAttack", "UnitClass", "UnitClassification", "UnitExists",
