@@ -23,7 +23,7 @@ of the old ones, which is the likely reason Need wins, BoE equips and reputation
 
 Still present as before: `GetStatistic`, `GetAchievementInfo`, `GetAchievementCategory`,
 `GetCategoryInfo`, battleground score functions, `GetQuestReward`, `RollOnLoot`, `IsInGroup`,
-`GetInstanceInfo`, `UnitIsTapDenied`, `UnitPVPRank`, `GetPVPLifetimeStats`, `StaticPopup_Show`,
+`GetInstanceInfo`, `UnitIsTapDenied`, `UnitPVPRank`, `GetPVPLifetimeStats`,
 `GetCursorInfo`, `GetInventoryItemLink`, `GetPhysicalScreenSize`, `Screenshot`.
 
 Loot history uses the modern API: `C_LootHistory.GetSortedDropsForEncounter(encounterID)` with

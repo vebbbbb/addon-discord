@@ -60,7 +60,7 @@ If you see `ok=false` and an error mentioning "protected", "blocked" or "hardwar
 
 If the format is `tga`, NAVTOK shows a notification asking you to switch with
 `/console screenshotFormat jpg`, because TGA is not supported. If decoding fails, keep the
-screenshot and run `--decode` on it; a module size far from 8 px points to item 8.
+screenshot and run `--decode` on it; a module size far from 6 px (8 px before v1.2.1) points to item 8.
 
 ## 3. Screenshot files appear on disk immediately
 

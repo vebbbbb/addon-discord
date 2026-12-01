@@ -15,7 +15,7 @@ Encoder: `addon/NavtokDiscord/Barcode.lua`. Decoder (and a mirror encoder for te
 | modules | **123 columns × 13 rows** (v1.2.1+; earlier releases: 77 columns) |
 | quiet zone | 2 white modules on every side (drawn by the addon, part of the frame) |
 | total size | 127 × 17 modules = **762 × 102 px** at the default 6 px module (earlier releases: 81 × 17 = 648 × 136 px at 8 px) |
-| module size | `blockSize` setting, default **8 physical pixels** |
+| module size | `blockSize` setting, default **6 physical pixels** (8 before v1.2.1) |
 | colours | pure black `#000` on pure white `#FFF`, fully opaque |
 | position | flush with the configured screen corner (default top-right, `/navtok position`) |
 

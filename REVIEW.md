@@ -142,9 +142,18 @@ measured here; the code paths are the same apart from fsnotify's backend.
 6. **Taint.** All hooks are `hooksecurefunc` post-hooks, which never taint the hooked
    function. NAVTOK calls no protected API.
 
-   **Remaining risk:** the dungeon popup is an addon-defined `StaticPopupDialogs` entry. That is
-   standard practice, but in rare cases StaticPopup taint has blocked other popups. It is not
-   shown in combat any more (point 4), which avoids the known cases.
+   **Found in v1.2.0 (fixed in v1.2.1):** `Commands.lua` assigned the global itself
+   (`SlashCmdList = SlashCmdList or {}`). That taints the variable Blizzard's chat code reads for
+   every command, so `/run`, `/dump` and macros with protected calls (`/tm` = `SetRaidTarget`)
+   were blocked with "NavtokDiscord has been blocked from an action only available to the
+   Blizzard UI" (BugGrabber trace: `ADDON_ACTION_FORBIDDEN ... SetRaidTarget()` through
+   `ChatFrameEditBox:ParseText`). Now only the key `SlashCmdList.NAVTOK` is added; luacheck
+   rejects an assignment of the global and a test reads the sources for it. Rule: add keys to
+   Blizzard tables, never assign a Blizzard global.
+
+   The dungeon question no longer uses `StaticPopupDialogs`: it is NAVTOK's own frame
+   (`NavtokDiscordAsk`), so no Blizzard popup code is ever touched. Blocked or forbidden actions
+   that name NavtokDiscord are recorded in `/navtok errors`.
 
 ### Idle cost and SavedVariables
 
