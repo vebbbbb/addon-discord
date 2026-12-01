@@ -17,6 +17,10 @@ S.state = "idle"     -- idle | drawn | shot | band
 S.lastShot = nil     -- GetTime() of the last capture
 S.shots = 0
 S.dropped = 0
+S.failed = 0          -- SCREENSHOT_FAILED events
+S.retried = 0         -- captures queued again after a failure or a stuck capture
+S.MAX_RETRIES = 3
+S.RETRY_DELAY = 3     -- seconds, times the attempt number
 
 local chatSaved = {}
 
@@ -107,7 +111,7 @@ end
 
 local function settings() return ns.settings or ns.DEFAULTS end
 
-function S.Enqueue(ev, delay, priority)
+function S.Enqueue(ev, delay, priority, retries)
   if #S.queue >= S.MAX_QUEUE and not priority then
     -- queue full: drop the oldest non-priority entry; priority events are never dropped
     local dropped = false
@@ -125,7 +129,8 @@ function S.Enqueue(ev, delay, priority)
     end
     S.dropped = S.dropped + 1
   end
-  S.queue[#S.queue + 1] = { ev = ev, notBefore = GetTime() + (delay or 0), priority = priority and true or false }
+  S.queue[#S.queue + 1] = { ev = ev, notBefore = GetTime() + (delay or 0), priority = priority and true or false,
+    retries = retries or 0 }
   if S.driver then S.driver:Show() end
   return true
 end
@@ -133,6 +138,24 @@ end
 function S.QueueLength() return #S.queue end
 
 local current, frameCount, holdUntil
+
+-- A picture that did not come out (SCREENSHOT_FAILED, an error from Screenshot(), or a capture that
+-- got stuck, e.g. while the game window was not rendering) is tried again a few times; without
+-- a picture the post only happens at the next /reload (as a "late" post).
+local function retry(item, why)
+  if not item or not item.ev then return end
+  ns.Error("screenshot", why .. " (" .. tostring(item.ev.type) .. ", attempt " .. tostring((item.retries or 0) + 1) .. ")")
+  if (item.retries or 0) >= S.MAX_RETRIES then return end
+  S.retried = S.retried + 1
+  S.Enqueue(item.ev, S.RETRY_DELAY * ((item.retries or 0) + 1), item.priority, (item.retries or 0) + 1)
+end
+
+function S.OnFailed()
+  S.failed = S.failed + 1
+  local item = S.last
+  S.last = nil
+  retry(item, "SCREENSHOT_FAILED")
+end
 
 S.STUCK_AFTER = 3   -- seconds: a capture that has not finished by then is ended (watchdog)
 local stateSince = 0
@@ -188,12 +211,18 @@ function S.OnUpdate()
   if S.state ~= "idle" and now - stateSince > S.STUCK_AFTER then
     -- never leave the barcode on screen or the chat hidden, whatever went wrong
     ns.Error("screenshot", "capture stuck in state " .. S.state .. ", reset")
+    local lost = (S.state == "drawn") and current or nil -- the picture was never taken
     finish()
+    if lost then retry(lost, "capture stuck before Screenshot()") end
   end
   if S.state == "drawn" then
     -- one frame later the barcode has been rendered: take the screenshot
+    S.last = current -- set first: SCREENSHOT_FAILED can fire synchronously inside Screenshot()
     local ok, err = pcall(Screenshot)
-    if not ok then ns.Debug("Screenshot() failed: " .. tostring(err)) end
+    if not ok then
+      ns.Debug("Screenshot() failed: " .. tostring(err))
+      S.OnFailed()
+    end
     S.shots = S.shots + 1
     if current then ns.MarkShot(current.ev, time()) end
     S.state = "shot"
@@ -229,3 +258,7 @@ driver:SetScript("OnUpdate", function()
 end)
 driver:Hide()
 S.driver = driver
+
+-- The client tells whether the file was written. SCREENSHOT_FAILED retries the picture.
+ns.On("SCREENSHOT_FAILED", function() S.OnFailed() end)
+ns.On("SCREENSHOT_SUCCEEDED", function() S.last = nil end)

@@ -23,8 +23,10 @@ function C.Status()
   ns.Print(("v%s - mode %s, corner %s, hide chat %s, debug %s"):format(
     ns.VERSION, s.mode, s.position, onoff(s.hideChat), onoff(s.debug)))
   local events = ns.char and #ns.char.events or 0
-  ns.Print(("%d events logged for %s, queue %d, screenshots this session %d, probe %s"):format(
-    events, ns.charKey or "?", ns.Screenshot.QueueLength(), ns.Screenshot.shots, onoff(ns.Probe.enabled)))
+  local sc = ns.Screenshot
+  ns.Print(("%d events logged for %s, queue %d, screenshots this session %d (failed %d, retried %d, dropped %d), "
+    .. "probe %s"):format(events, ns.charKey or "?", sc.QueueLength(), sc.shots, sc.failed, sc.retried, sc.dropped,
+    onoff(ns.Probe.enabled)))
   if ns.lastEvent then
     ns.Print(("last event: %s at %s"):format(ns.lastEvent.type, date and date("%H:%M:%S", ns.lastEvent.ts) or ns.lastEvent.ts))
   end

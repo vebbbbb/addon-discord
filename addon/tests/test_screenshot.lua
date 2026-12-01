@@ -85,10 +85,27 @@ H.test("screenshot: Screenshot() error does not break the queue", function()
   W.screenshotError = "blocked"
   ns.EmitNow("loot", { itemId = 1 })
   ns.EmitNow("loot", { itemId = 2 })
-  W.Advance(3)
+  W.Advance(60) -- every attempt fails: 1 + 3 retries each, then they are given up
   H.ok(not _G.NavtokDiscordBarcode:IsShown())
   H.eq(ns.Screenshot.QueueLength(), 0)
   H.eq(ChatFrame1:GetAlpha(), 1)
+  H.eq(ns.Screenshot.retried, 6, "3 retries per event")
+end)
+
+H.test("screenshot: SCREENSHOT_FAILED retries the picture; a stuck capture does too", function()
+  local ns = boot()
+  ns.EmitNow("loot", { itemId = 1 })
+  W.Frame(); W.Frame(); W.Frame()
+  H.eq(#W.screenshots, 1)
+  W.Fire("SCREENSHOT_FAILED") -- the client says the file was not written
+  H.eq(ns.Screenshot.failed, 1)
+  W.Advance(4)
+  H.eq(#W.screenshots, 2, "taken again")
+  W.Fire("SCREENSHOT_SUCCEEDED")
+  W.Fire("SCREENSHOT_FAILED") -- late / unrelated failure: nothing left to retry
+  W.Advance(10)
+  H.eq(#W.screenshots, 2)
+  H.ok(#ns.db.errors >= 1, "recorded for /navtok errors")
 end)
 
 H.test("screenshot: chat addon windows are hidden too (ScrollingMessageFrame, *chat* names, hideFrames)", function()
