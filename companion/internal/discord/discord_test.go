@@ -532,3 +532,19 @@ func TestEquipDescription(t *testing.T) {
 		t.Fatalf("no gear: %q", em.Description)
 	}
 }
+
+func TestStatsLine(t *testing.T) {
+	em := Build(ev("loot", map[string]string{"item": "Alcaz Willcrusher", "quality": "3", "roll": "need", "gear": "2.4.WEAPON",
+		"stats": "DPS45.2,STR12,STA20,ARM180,DODGE1%,CRIT1%,MP54,XX9,BAD"}), Options{}).Embeds[0]
+	want := "Rare One-Handed Mace\n**45.2** DPS · **+12** Strength · **+20** Stamina · **180** Armor · **+1%** Dodge · **+1%** Crit · **+4** Mana per 5 sec"
+	if em.Description != want {
+		t.Fatalf("description %q, want %q", em.Description, want)
+	}
+	eq := Build(ev("equip", map[string]string{"item": "Lionheart Helm", "quality": "4", "gear": "4.4.HEAD", "stats": "STA30"}), Options{}).Embeds[0]
+	if eq.Description != "Epic Plate Head · Bind on Equip\n**+30** Stamina" {
+		t.Fatalf("equip %q", eq.Description)
+	}
+	if got := Build(ev("loot", map[string]string{"item": "X", "quality": "4"}), Options{}).Embeds[0].Description; got != "Epic item" {
+		t.Fatalf("no stats: %q", got)
+	}
+}

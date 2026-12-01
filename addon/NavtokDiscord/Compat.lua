@@ -31,6 +31,92 @@ function A.GearText(link)
   return classID .. "." .. (tonumber(subID) or 0) .. "." .. slot
 end
 
+-- { ITEM_MOD_*_SHORT / RESISTANCE0_NAME = value } of an item link, nil when the client has no API
+function A.ItemStats(link)
+  if not link then return nil end
+  local ok, t
+  if GetItemStats then
+    ok, t = pcall(GetItemStats, link)
+  elseif C_Item and C_Item.GetItemStats then
+    ok, t = pcall(C_Item.GetItemStats, link)
+  end
+  if ok and type(t) == "table" then return t end
+end
+
+-- Classic wording of "Equip:" effects -> compact codes. English client only: lines that do not
+-- match are skipped (the post just has fewer effects). The companion knows the codes.
+local EFFECTS = {
+  { "chance to dodge an attack by (%d+)%%", "DODGE", "%" },
+  { "chance to parry an attack by (%d+)%%", "PARRY", "%" },
+  { "chance to block attacks with your shield by (%d+)%%", "BLOCK", "%" },
+  { "chance to get a critical strike with spells by (%d+)%%", "SCRIT", "%" },
+  { "chance to get a critical strike by (%d+)%%", "CRIT", "%" },
+  { "chance to hit with spells by (%d+)%%", "SHIT", "%" },
+  { "chance to hit by (%d+)%%", "HIT", "%" },
+  { "damage and healing done by magical spells and effects by up to (%d+)", "SP", "" },
+  { "healing done by spells and effects by up to (%d+)", "HEAL", "" },
+  { "[Aa]ttack [Pp]ower by (%d+)", "AP", "" },
+  { "[Rr]estores (%d+) mana per 5 sec", "MP5", "" },
+  { "[Ii]ncreased [Dd]efense %+?(%d+)", "DEF", "" },
+}
+A.EFFECTS = EFFECTS
+
+local function plain(text)
+  return (tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+-- The "Equip: ..." lines of the tooltip, as compact codes ("DODGE1%", "SP25").
+function A.EquipEffects(link)
+  local out = {}
+  if not (link and C_TooltipInfo and C_TooltipInfo.GetHyperlink) then return out end
+  local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
+  if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return out end
+  local surface = TooltipUtil and TooltipUtil.SurfaceArgs
+  if surface then pcall(surface, data) end
+  local trigger = ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:"
+  local onEquip = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.ItemSpellTriggerOnEquip
+  for _, line in ipairs(data.lines) do
+    if surface then pcall(surface, line) end
+    local text = type(line) == "table" and line.leftText
+    if type(text) == "string" then
+      text = plain(text)
+      if (onEquip and line.type == onEquip) or text:sub(1, #trigger) == trigger then
+        for _, e in ipairs(EFFECTS) do
+          local v = text:match(e[1])
+          if v then out[#out + 1] = e[2] .. v .. e[3] break end
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- Stat order for the post: the first entries survive when the barcode runs out of room.
+local STAT_ORDER = {
+  { "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "DPS" }, { "ITEM_MOD_STRENGTH_SHORT", "STR" },
+  { "ITEM_MOD_AGILITY_SHORT", "AGI" }, { "ITEM_MOD_INTELLECT_SHORT", "INT" },
+  { "ITEM_MOD_SPIRIT_SHORT", "SPI" }, { "ITEM_MOD_STAMINA_SHORT", "STA" },
+  { "RESISTANCE0_NAME", "ARM" },
+}
+
+-- "STR12,STA20,ARM180,DODGE1%,CRIT1%": base stats from GetItemStats, then the Equip effects.
+-- nil when the client gives neither.
+function A.StatsText(link)
+  local out = {}
+  local stats = A.ItemStats(link)
+  if stats then
+    for _, s in ipairs(STAT_ORDER) do
+      local v = tonumber(stats[s[1]])
+      if v and v > 0 then
+        out[#out + 1] = s[2] .. (s[2] == "DPS" and string.format("%.1f", v) or string.format("%d", math.floor(v + 0.5)))
+      end
+    end
+  end
+  for _, e in ipairs(A.EquipEffects(link)) do out[#out + 1] = e end
+  if #out == 0 then return nil end
+  return table.concat(out, ",")
+end
+
 function A.IsEquippable(item)
   if IsEquippableItem then return IsEquippableItem(item) end
   if C_Item and C_Item.IsEquippableItem then return C_Item.IsEquippableItem(item) end

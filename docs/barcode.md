@@ -82,7 +82,7 @@ posted.
 
 | code | type | fields 7… (in order) | shortened first when > 160 bytes |
 |---|---|---|---|
-| `L` | loot | itemId, quality, count, item, roll (`need` or empty), rollValue, gear (`<classID>.<subclassID>.<SLOT>`, e.g. `2.4.WEAPON` = one-handed mace) | item |
+| `L` | loot | itemId, quality, count, item, roll (`need` or empty), rollValue, gear (`<classID>.<subclassID>.<SLOT>`, e.g. `2.4.WEAPON` = one-handed mace), stats (`STR12,STA20,ARM180,DODGE1%`: base stats from GetItemStats, then the English "Equip:" effects; trailing entries are dropped first when the payload is too long) | item |
 | `S` | skill | skill, rank | skill |
 | `V` | level | zone | zone |
 | `R` | reputation | faction, standing (1..8) | faction |
@@ -91,7 +91,7 @@ posted.
 | `B` | bg | bg, result (`win`/`loss`/`draw`), duration (s), kb, hk, deaths, honor | bg |
 | `G` | legacy | achievementId, text, group, llvl (legacy level now), lup (levels gained with it) | group, text |
 | `E` | rare | npcId, classification, mobLevel, npc, zone, subzone | subzone, zone, npc |
-| `Q` | equip | itemId, quality, slot, item, gear | item |
+| `Q` | equip | itemId, quality, slot, item, gear, stats | item |
 | `P` | recipe | itemId, quality, item, learned | learned, item |
 | `U` | quest | sub (attunement/tier05/epic/dungeon/allowlist), questId, itemId, quality, stage, item, extra, quest | quest, extra, item |
 | `H` | pvp | sub (rank/hk/worldpvp/kill), count, rank, duration, shotSeq, zone, extra, group, victims | victims, zone, group, extra |

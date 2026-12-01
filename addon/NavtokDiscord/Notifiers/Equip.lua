@@ -45,7 +45,7 @@ function N:Post(id, link, slot)
   local name, _, quality = ns.API.ItemInfo(link)
   if (quality or 0) < (tonumber((ns.settings or ns.DEFAULTS).equipMinQuality) or 3) then return end
   self.lastPosted, self.lastAt = id, GetTime()
-  ns.Emit("equip", { itemId = id, quality = quality, slot = slot, gear = ns.API.GearText(link),
+  ns.Emit("equip", { itemId = id, quality = quality, slot = slot, gear = ns.API.GearText(link), stats = ns.API.StatsText(link),
     item = name or link:match("%[(.-)%]") or ("item " .. id) }, { delay = 0.3 })
 end
 

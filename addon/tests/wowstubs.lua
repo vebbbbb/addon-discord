@@ -295,6 +295,25 @@ function GetItemInfo(link)
   if not it then return nil end
   return it.name, link, it.quality, 60, 60, "Armor", "Plate", 1, it.equipLoc or "INVTYPE_CHEST"
 end
+function GetItemStats(link)
+  local id = tonumber(tostring(link):match("item:(%d+)")) or tonumber(link)
+  local it = W.items[id]
+  return it and it.stats or nil
+end
+-- modern tooltip API: lines from W.items[id].tooltip (list of strings); "Equip:" lines get the
+-- ItemSpellTriggerOnEquip type
+ITEM_SPELL_TRIGGER_ONEQUIP = "Equip:"
+TooltipUtil = { SurfaceArgs = function() end }
+C_TooltipInfo = { GetHyperlink = function(link)
+  local id = tonumber(tostring(link):match("item:(%d+)")) or tonumber(link)
+  local it = W.items[id]
+  if not (it and it.tooltip) then return nil end
+  local lines = {}
+  for i, t in ipairs(it.tooltip) do
+    lines[i] = { leftText = t, type = t:find("^Equip:") and 5 or 0 }
+  end
+  return { lines = lines }
+end }
 function IsEquippableItem(link)
   local id = tonumber(tostring(link):match("item:(%d+)")) or tonumber(link)
   local it = W.items[id]
@@ -386,7 +405,7 @@ C_MajorFactions = { GetCurrentRenownLevel = function(id) return W.renown and W.r
 -- Forever mode: the modern client has no classic globals for these, only C_ APIs.
 local CLASSIC = { "GetItemInfo", "GetItemInfoInstant", "IsEquippableItem", "GetNumFactions", "GetFactionInfo",
   "GetNumSkillLines", "GetSkillLineInfo", "GetQuestTagInfo", "GetNumTalentGroups", "GetContainerNumSlots",
-  "GetContainerItemLink", "GetContainerItemInfo", "IsPlayerSpell" }
+  "GetContainerItemLink", "GetContainerItemInfo", "IsPlayerSpell", "GetItemStats" }
 local saved = {}
 for _, n in ipairs(CLASSIC) do saved[n] = _G[n] end
 function W.RestoreClassic()
@@ -396,7 +415,7 @@ end
 function W.ForeverMode()
   local s = saved
   C_Item = { GetItemInfo = s.GetItemInfo, GetItemInfoInstant = s.GetItemInfoInstant,
-    IsEquippableItem = s.IsEquippableItem }
+    IsEquippableItem = s.IsEquippableItem, GetItemStats = s.GetItemStats }
   C_Reputation = {
     GetNumFactions = s.GetNumFactions,
     GetFactionDataByIndex = function(i)

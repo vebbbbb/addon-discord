@@ -322,3 +322,9 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
       Forever items.
 - [ ] Idle CPU of NAVTOK.exe is about 0% and memory stays under 40 MB (Task Manager) over a
       multi-hour session.
+- [ ] Item stats on loot and BoE posts. In game, with an item in your bags (see the two `/run`
+      lines in the v1.2.1 notes): `C_Item.GetItemStats(link)` returns `ITEM_MOD_*_SHORT` /
+      `RESISTANCE0_NAME` keys, and `C_TooltipInfo.GetHyperlink(link).lines` contains the "Equip:"
+      effects (type `ItemSpellTriggerOnEquip`, text starting with `ITEM_SPELL_TRIGGER_ONEQUIP`).
+      If either is empty the posts simply have no stats line; the effect parser (Compat.lua
+      `A.EFFECTS`) only knows the English classic wording.

@@ -20,7 +20,7 @@ B.TYPE_CODES = {
 
 -- Type specific payload fields, in order. Shared with the companion (internal/event/payload.go).
 B.FIELDS = {
-  loot       = { "itemId", "quality", "count", "item", "roll", "rollValue", "gear", "more" },
+  loot       = { "itemId", "quality", "count", "item", "roll", "rollValue", "gear", "stats", "more" },
   skill      = { "skill", "rank", "more" },
   level      = { "zone", "more" },
   reputation = { "faction", "standing", "more" },
@@ -31,7 +31,7 @@ B.FIELDS = {
   legacy     = { "achievementId", "text", "group", "llvl", "lup", "more" },
   rare       = { "npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group", "more" },
   pvp        = { "sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims", "more" },
-  equip      = { "itemId", "quality", "slot", "item", "gear", "more" },
+  equip      = { "itemId", "quality", "slot", "item", "gear", "stats", "more" },
   recipe     = { "itemId", "quality", "item", "learned", "more" },
   quest      = { "sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest", "more" },
   unlock     = { "sub", "rank", "skill", "extra", "from", "more" },
@@ -39,11 +39,11 @@ B.FIELDS = {
 
 -- Free-text fields that may be shortened (first entry is shortened first) to fit MAX_PAYLOAD.
 B.TRIM_ORDER = {
-  loot = { "more", "item" }, skill = { "more", "skill" }, level = { "more", "zone" }, reputation = { "more", "faction" },
+  loot = { "more", "stats", "item" }, skill = { "more", "skill" }, level = { "more", "zone" }, reputation = { "more", "faction" },
   death = { "more", "subzone", "killer", "zone" }, dungeon = { "more", "instance", "group", "encounter" },
   bg = { "more", "group", "bg" }, legacy = { "group", "more", "text" }, rare = { "more", "subzone", "group", "zone", "npc" },
   pvp = { "more", "victims", "zone", "group", "extra" },
-  equip = { "more", "item" }, recipe = { "more", "learned", "item" }, quest = { "more", "quest", "extra", "item" },
+  equip = { "more", "stats", "item" }, recipe = { "more", "learned", "item" }, quest = { "more", "quest", "extra", "item" },
   unlock = { "more", "extra", "skill" },
 }
 
@@ -124,11 +124,12 @@ function B.EncodePayload(ev)
   for _, name in ipairs(B.TRIM_ORDER[ev.type] or {}) do
     local over = #s - B.MAX_PAYLOAD
     local i = index[name]
-    if name == "more" then
-      -- extra lines ("a; b; c"): drop whole lines from the end rather than cutting one in half
+    if name == "more" or name == "stats" then
+      -- lists ("a; b; c" / "a,b,c"): drop whole entries from the end rather than cutting one in half
       local v = values[i]
+      local pattern = name == "more" and "^(.*); [^;]*$" or "^(.*),[^,]*$"
       while #v > 0 and #v > #values[i] - over do
-        local cut = v:match("^(.*); [^;]*$")
+        local cut = v:match(pattern)
         v = cut or ""
       end
       values[i] = v

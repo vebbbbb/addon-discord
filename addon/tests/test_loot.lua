@@ -262,3 +262,42 @@ H.test("loot: a typical need win with gear type fits the barcode without cutting
   H.contains(payload, "Alcaz Willcrusher")
   H.contains(payload, "2.4.WEAPON")
 end)
+
+H.test("loot: base stats and Equip effects travel as a compact list, nothing when unknown", function()
+  local ns = H.Boot()
+  W.items[19019] = { name = "Thunderfury", quality = 5, stats = {
+    ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 45.24, ITEM_MOD_STAMINA_SHORT = 20, ITEM_MOD_STRENGTH_SHORT = 12.2,
+    RESISTANCE0_NAME = 0 },
+    tooltip = { "Thunderfury", "Equip: Increases your chance to dodge an attack by 1%.",
+      "Equip: Improves your chance to get a critical strike by 1%.", "Equip: Does something unknown." } }
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. EPIC .. ".")
+  H.contains(H.EventsOfType(ns, "loot")[1].raw, '"stats":"DPS45.2,STR12,STA20,DODGE1%,CRIT1%"')
+  H.Gap()
+  W.items[19019].stats, W.items[19019].tooltip = nil, nil
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. EPIC .. ".")
+  H.ok(not H.EventsOfType(ns, "loot")[2].raw:find('"stats"'), "no stats when the client has no data")
+end)
+
+H.test("loot: stats are dropped entry by entry before the item name is cut", function()
+  local B = H.Boot().Barcode
+  local ev = { type = "loot", ts = 1764160000, seq = 12345, char = "Lynøkså", classId = 7, level = 49,
+    data = { itemId = 19019, quality = 4, count = 1, item = "Dal'Rend's Sacred Charge of the Bear", roll = "need",
+      rollValue = 52, gear = "2.7.WEAPONMAINHAND",
+      stats = "DPS45.2,STR12,AGI10,STA20,ARM180,DODGE1%,CRIT1%,SP25,HEAL40,MP54,DEF9" } }
+  local payload = B.EncodePayload(ev)
+  H.ok(#payload <= B.MAX_PAYLOAD, "fits: " .. #payload)
+  H.contains(payload, "Dal'Rend's Sacred Charge of the Bear")
+  H.contains(payload, "2.7.WEAPONMAINHAND")
+  H.contains(payload, "DPS45.2,STR12")
+  H.ok(not payload:find("DEF9", 1, true), "last stat dropped first")
+end)
+
+H.test("loot: a typical need win with gear, stats and effects fits without trimming", function()
+  local B = H.Boot().Barcode
+  local ev = { type = "loot", ts = 1764160000, seq = 12345, char = "Lynøkså", classId = 7, level = 49,
+    data = { itemId = 12640, quality = 4, count = 1, item = "Lionheart Helm", roll = "need", rollValue = 87,
+      gear = "4.4.HEAD", stats = "STR20,STA30,ARM600,DODGE1%,CRIT1%" } }
+  local payload = B.EncodePayload(ev)
+  H.ok(#payload <= B.MAX_PAYLOAD, "fits: " .. #payload)
+  H.contains(payload, "DODGE1%,CRIT1%")
+end)

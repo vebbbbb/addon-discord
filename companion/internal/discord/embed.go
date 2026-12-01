@@ -3,6 +3,7 @@ package discord
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -197,6 +198,43 @@ func gearName(g string) string {
 	return "item"
 }
 
+var statNames = map[string]string{
+	"STR": "Strength", "AGI": "Agility", "STA": "Stamina", "INT": "Intellect", "SPI": "Spirit",
+	"ARM": "Armor", "DPS": "DPS", "DODGE": "Dodge", "PARRY": "Parry", "BLOCK": "Block", "CRIT": "Crit",
+	"HIT": "Hit", "SCRIT": "Spell Crit", "SHIT": "Spell Hit", "SP": "Spell Power", "HEAL": "Healing",
+	"AP": "Attack Power", "MP5": "Mana per 5 sec", "DEF": "Defense",
+}
+
+// statsLine renders the compact list of the barcode ("STR12,STA20,ARM180,DODGE1%") as
+// "**+12** Strength · **+20** Stamina · **180** Armor · **+1%** Dodge". Unknown codes and
+// malformed values are skipped.
+func statsLine(s string) string {
+	var out []string
+	for _, part := range strings.Split(s, ",") {
+		code, name := "", ""
+		for k, n := range statNames { // longest known code that starts the entry
+			if strings.HasPrefix(part, k) && len(k) > len(code) {
+				code, name = k, n
+			}
+		}
+		val := strings.TrimPrefix(part, code)
+		if code == "" || val == "" {
+			continue
+		}
+		num := strings.TrimSuffix(val, "%")
+		if _, err := strconv.ParseFloat(num, 64); err != nil {
+			continue
+		}
+		switch code {
+		case "ARM", "DPS":
+			out = append(out, "**"+val+"** "+name)
+		default:
+			out = append(out, "**+"+val+"** "+name)
+		}
+	}
+	return strings.Join(out, " · ")
+}
+
 func titleCase(s string) string {
 	if s == "" {
 		return s
@@ -358,6 +396,9 @@ func Build(e *event.Event, o Options) Message {
 		if n, ok := qualityNames[q]; ok {
 			em.Description = n + " " + gearName(e.Get("gear"))
 		}
+		if st := statsLine(e.Get("stats")); st != "" {
+			em.Description += "\n" + st
+		}
 	case "skill":
 		em.Title = fmt.Sprintf("%s skill %d", e.Get("skill"), e.Int("rank"))
 		em.Description = fmt.Sprintf("Reached **%d** in %s", e.Int("rank"), mdEscape(e.Get("skill")))
@@ -423,6 +464,9 @@ func Build(e *event.Event, o Options) Message {
 		em.Description = "Bind on Equip"
 		if n, ok := qualityNames[e.Int("quality")]; ok {
 			em.Description = n + " " + gearName(e.Get("gear")) + " · Bind on Equip"
+		}
+		if st := statsLine(e.Get("stats")); st != "" {
+			em.Description += "\n" + st
 		}
 		if c, ok := QualityColors[e.Int("quality")]; ok {
 			em.Color = c

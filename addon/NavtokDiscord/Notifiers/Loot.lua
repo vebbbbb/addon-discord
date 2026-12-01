@@ -191,7 +191,7 @@ function N:Won(link, rollValue, byHistory)
   if ns.Emit("loot", {
     itemId = id, quality = quality or 1, count = 1,
     item = name or link:match("%[(.-)%]") or ("item " .. id),
-    roll = "need", rollValue = self.rollValues[id], gear = N.GearText(link),
+    roll = "need", rollValue = self.rollValues[id], gear = N.GearText(link), stats = ns.API.StatsText(link),
   }, { kind = "need" }) then
     N.Remember(id)
   end
@@ -207,7 +207,8 @@ end
 function N:Post(link, count, quality, name)
   local itemId = itemIdOf(link)
   name = name or link:match("%[(.-)%]") or ("item " .. tostring(itemId))
-  if ns.Emit("loot", { itemId = itemId, quality = quality, count = count, item = name, gear = N.GearText(link) }) then
+  if ns.Emit("loot", { itemId = itemId, quality = quality, count = count, item = name, gear = N.GearText(link),
+    stats = ns.API.StatsText(link) }) then
     N.Remember(itemId)
   end
 end
