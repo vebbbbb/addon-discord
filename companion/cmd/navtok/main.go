@@ -18,6 +18,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"syscall"
 	"time"
 
@@ -119,6 +120,20 @@ func main() {
 		return
 	}
 	update.Cleanup()
+	if !*instOnly {
+		// navtok.run exists while NAVTOK runs; finding it at the next start means the last run ended
+		// without a clean shutdown (crash, kill, logoff, power loss) - shown in the log
+		runFile := filepath.Join(dir, "navtok.run")
+		if b, err := os.ReadFile(runFile); err == nil {
+			logx.Printf("the previous run (started %s) did not shut down cleanly: crash, kill, logoff or power loss",
+				strings.TrimSpace(string(b)))
+		}
+		_ = os.WriteFile(runFile, []byte(time.Now().Format(time.RFC3339)), 0o600)
+		defer func() {
+			_ = os.Remove(runFile)
+			logx.Printf("NAVTOK exits cleanly")
+		}()
+	}
 
 	cfg, exists, err := config.Load(dir)
 	if err != nil {

@@ -226,8 +226,9 @@ func (w *Watcher) rescanLoop(ctx context.Context) {
 	}()
 	rescan := time.NewTicker(w.cfg.RescanEvery)
 	defer rescan.Stop()
-	alive := time.NewTicker(30 * time.Minute)
+	alive := time.NewTicker(AliveEvery)
 	defer alive.Stop()
+	lastAlive := time.Now().Round(0) // wall clock: a monotonic clock may not count a sleep
 	for {
 		select {
 		case <-ctx.Done():
@@ -237,7 +238,13 @@ func (w *Watcher) rescanLoop(ctx context.Context) {
 				w.mu.Lock()
 				n := len(w.seen)
 				w.mu.Unlock()
-				w.cfg.OnLog(fmt.Sprintf("watcher alive (%d screenshots known)", n))
+				now := time.Now().Round(0)
+				note := ""
+				if gap := SleepGap(lastAlive, now, AliveEvery); gap > 0 {
+					note = fmt.Sprintf(" - nothing ran for %s: the computer was probably asleep", gap.Round(time.Minute))
+				}
+				lastAlive = now
+				w.cfg.OnLog(fmt.Sprintf("watcher alive (%d screenshots known)%s", n, note))
 			}
 		case <-rescan.C:
 			w.ticks++
@@ -358,4 +365,16 @@ func (w *Watcher) debounceSavedVars(path string) {
 			w.cfg.OnSavedVars(path)
 		}
 	})
+}
+
+// AliveEvery is how often the watcher writes its heartbeat to the log.
+const AliveEvery = 30 * time.Minute
+
+// SleepGap returns how long the computer was probably suspended: the time between two heartbeats
+// when it is clearly longer than the heartbeat interval, else 0.
+func SleepGap(prev, now time.Time, every time.Duration) time.Duration {
+	if d := now.Sub(prev); d > every+every/2 {
+		return d
+	}
+	return 0
 }

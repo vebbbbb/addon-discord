@@ -19,7 +19,7 @@ webhook in real time (target: under 2 s), each with a screenshot.
   updates" in the tray (or `self_update` is on, off by default). No telemetry, no listening ports.
 * Shipping data (new final bosses): edit Data/Dungeons.lua, tag `vX.Y.Z`; CI publishes
   NAVTOK.exe; players click "Check for updates" (exe swap + restart, addon re-installed).
-* The companion writes only `%LOCALAPPDATA%\NAVTOK\{config.json,state.json,navtok.log,navtok.log.1}` and
+* The companion writes only `%LOCALAPPDATA%\NAVTOK\{config.json,state.json,navtok.log,navtok.log.1,navtok.run}` and
   `<client>\Interface\AddOns\NavtokDiscord\` (Linux: `~/.config/NAVTOK/` plus `navtok.lock`, and
   `~/.config/autostart/navtok.desktop` instead of the Run key).
 * Linux (`navtok-linux-amd64`): same code, no tray. First run in a terminal (stdin prompts), then
