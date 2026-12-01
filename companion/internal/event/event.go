@@ -73,7 +73,7 @@ var fields = map[string][]string{
 	"legacy":     {"achievementId", "text", "group", "llvl", "lup", "more"},
 	"rare":       {"npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group", "more"},
 	"pvp":        {"sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims", "more"},
-	"equip":      {"itemId", "quality", "slot", "item", "more"},
+	"equip":      {"itemId", "quality", "slot", "item", "gear", "more"},
 	"recipe":     {"itemId", "quality", "item", "learned", "more"},
 	"quest":      {"sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest", "more"},
 	"unlock":     {"sub", "rank", "skill", "extra", "from", "more"},

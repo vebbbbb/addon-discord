@@ -144,3 +144,15 @@ H.test("equip: BoE detected without the bind popup (unbound in bags -> equipped)
   W.Fire("PLAYER_EQUIPMENT_CHANGED", 6, true)
   H.eq(#H.EventsOfType(ns, "equip"), 1)
 end)
+
+H.test("equip: the BoE post carries the gear type", function()
+  local ns = H.Boot()
+  local helm = link(3000, "Blue Helm")
+  W.items[3000] = { name = "Blue Helm", quality = 3, equipLoc = "INVTYPE_HEAD", classID = 4, subclassID = 4 }
+  W.equipped[1] = link(9, "Old Helm")
+  W.cursor = helm
+  W.Fire("EQUIP_BIND_CONFIRM", 1)
+  W.equipped[1] = helm
+  W.Fire("PLAYER_EQUIPMENT_CHANGED", 1, true)
+  H.contains(H.EventsOfType(ns, "equip")[1].raw, '"gear":"4.4.HEAD"')
+end)

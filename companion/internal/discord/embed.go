@@ -421,6 +421,9 @@ func Build(e *event.Event, o Options) Message {
 		item := e.Get("item")
 		em.Title = "Equipped [" + item + "]"
 		em.Description = "Bind on Equip"
+		if n, ok := qualityNames[e.Int("quality")]; ok {
+			em.Description = n + " " + gearName(e.Get("gear")) + " · Bind on Equip"
+		}
 		if c, ok := QualityColors[e.Int("quality")]; ok {
 			em.Color = c
 		}

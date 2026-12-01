@@ -198,15 +198,7 @@ function N:Won(link, rollValue, byHistory)
   self.rollValues[id] = nil
 end
 
--- Gear type for the post, locale independent: "<classID>.<subclassID>.<SLOT>", e.g. "2.4.WEAPON"
--- (one-handed mace) or "4.4.CHEST" (plate chest). The companion turns it into words.
-function N.GearText(link)
-  local _, _, _, equipLoc, _, classID, subID = ns.API.ItemInfoInstant(link)
-  classID = tonumber(classID)
-  if (classID ~= 2 and classID ~= 4) or type(equipLoc) ~= "string" or equipLoc == "" then return nil end
-  local slot = equipLoc:gsub("^INVTYPE_", "")
-  return classID .. "." .. (tonumber(subID) or 0) .. "." .. slot
-end
+N.GearText = ns.API.GearText
 
 local function minQuality()
   return tonumber((ns.settings or ns.DEFAULTS).lootMinQuality) or 4

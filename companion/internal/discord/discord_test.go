@@ -521,3 +521,14 @@ func TestGearName(t *testing.T) {
 		t.Fatalf("description %q", em.Description)
 	}
 }
+
+func TestEquipDescription(t *testing.T) {
+	em := Build(ev("equip", map[string]string{"item": "Lionheart Helm", "quality": "4", "slot": "1", "gear": "4.4.HEAD"}), Options{}).Embeds[0]
+	if em.Title != "Equipped [Lionheart Helm]" || em.Description != "Epic Plate Head · Bind on Equip" {
+		t.Fatalf("%q / %q", em.Title, em.Description)
+	}
+	em = Build(ev("equip", map[string]string{"item": "X", "quality": "3"}), Options{}).Embeds[0]
+	if em.Description != "Rare item · Bind on Equip" {
+		t.Fatalf("no gear: %q", em.Description)
+	}
+}
