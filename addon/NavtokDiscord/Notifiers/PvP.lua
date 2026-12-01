@@ -163,6 +163,10 @@ function N:Init()
   self:CheckRank() -- rank-ups happen at the weekly reset while offline: a login rank-up is real
   self:CheckHK(true)
   ns.On("PLAYER_PVP_RANK_CHANGED", function() N:CheckRank() end)
+  -- Forever: the rank is the renown level of major faction 2800
+  ns.On("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", function(_, id)
+    if tonumber(id) == ns.API.PVP_RANK_FACTION then N:CheckRank() end
+  end)
   ns.On("PLAYER_PVP_KILLS_CHANGED", function() N:CheckHK() end)
   ns.On("PLAYER_ENTERING_WORLD", function() N:CheckRank() end)
   ns.On("CHAT_MSG_COMBAT_HONOR_GAIN", function(_, msg)

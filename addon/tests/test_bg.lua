@@ -75,3 +75,36 @@ H.test("bg: winner outside a battleground is ignored", function()
   W.Fire("UPDATE_BATTLEFIELD_SCORE"); W.Advance(1.1)
   H.eq(#H.EventsOfType(ns, "bg"), 0)
 end)
+
+local function modern(w, faction)
+  w.bg.instance = { true, "pvp" }
+  w.bg.status, w.bg.scores = {}, {}
+  w.bg.myFaction = faction
+  w.bg.modernScore = { killingBlows = 5, honorableKills = 21, deaths = 3, honorGained = 250 }
+end
+
+H.test("bg: Forever / modern client: PVP_MATCH_COMPLETE with C_PvP score, win when the winner is our faction", function()
+  local ns = H.Boot({ setup = function(w) modern(w, 0) end })
+  W.Fire("PVP_MATCH_COMPLETE", 0, 754)
+  H.eq(#H.EventsOfType(ns, "bg"), 0, "waits for the scoreboard")
+  W.Advance(1.05)
+  local ev = H.EventsOfType(ns, "bg")
+  H.eq(#ev, 1)
+  for _, k in ipairs({ '"result":"win"', '"kb":5', '"hk":21', '"deaths":3', '"honor":250', '"duration":754' }) do
+    H.contains(ev[1].raw, k)
+  end
+  W.Fire("PVP_MATCH_COMPLETE", 0, 754) -- fired again: same instance, posted once
+  W.Advance(2)
+  H.eq(#H.EventsOfType(ns, "bg"), 1)
+end)
+
+H.test("bg: modern client loss and draw", function()
+  local ns = H.Boot({ setup = function(w) modern(w, 1) end })
+  W.Fire("PVP_MATCH_COMPLETE", 0, 600) -- Horde won, we are Alliance
+  W.Advance(1.05)
+  H.contains(H.EventsOfType(ns, "bg")[1].raw, '"result":"loss"')
+  local ns2 = H.Boot({ setup = function(w) modern(w, 1) end })
+  W.Fire("PVP_MATCH_COMPLETE", 255, 600)
+  W.Advance(1.05)
+  H.contains(H.EventsOfType(ns2, "bg")[1].raw, '"result":"draw"')
+end)

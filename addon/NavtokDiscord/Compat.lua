@@ -177,8 +177,20 @@ function A.NumSpecGroups()
   return ok and tonumber(n) or nil
 end
 
--- current PvP rank (0, 5..18), or the highest rank reached when only that is available
+-- Forever's PvP rank is the renown level of the major faction 2800 (Blizzard's own PVPRankFrame in
+-- the "camelot" UI reads C_MajorFactions.GetMajorFactionProgressionInfo(2800).renownLevel).
+A.PVP_RANK_FACTION = 2800
+-- Enum.PvPRanks.Rank_1 (= 5): rank level 1 is rank value 5, so level and the classic scale agree
+local RANK_1 = (Enum and Enum.PvPRanks and Enum.PvPRanks.Rank_1) or 5
+
+-- current PvP rank on the classic scale (0, 5..18): the renown level of faction 2800 when there is
+-- one, else UnitPVPRank, else the highest rank reached (lifetime stats)
 function A.PvPRank()
+  if C_MajorFactions and C_MajorFactions.GetCurrentRenownLevel then
+    local ok, lvl = pcall(C_MajorFactions.GetCurrentRenownLevel, A.PVP_RANK_FACTION)
+    lvl = ok and tonumber(lvl) or nil
+    if lvl and lvl > 0 then return RANK_1 + lvl - 1 end
+  end
   if UnitPVPRank then
     local ok, r = pcall(UnitPVPRank, "player")
     if ok and r then return r end
@@ -189,16 +201,23 @@ function A.PvPRank()
   end
 end
 
--- rank name and number (1..14) for a rank value 5..18
+-- rank title and number (1..14) for a rank value 5..18. The key is built exactly like Blizzard's
+-- PVPRankFrame does: PVP_RANK_<value>_<1 for Alliance, 0 for Horde>, gendered through GetText.
 function A.PvPRankInfo(rank)
-  if GetPVPRankInfo then
-    local ok, name, number = pcall(GetPVPRankInfo, rank, "player")
-    if ok and name then return name, number end
+  local number = rank and rank >= RANK_1 and rank - RANK_1 + 1 or rank
+  local faction01 = (UnitFactionGroup and UnitFactionGroup("player") == "Alliance") and 1 or 0
+  local key = "PVP_RANK_" .. tostring(rank) .. "_" .. faction01
+  local name
+  if GetText then
+    local ok, t = pcall(GetText, key, UnitSex and UnitSex("player") or nil)
+    if ok and type(t) == "string" and t ~= "" and t ~= key then name = t end
   end
-  local number = rank and rank >= 5 and rank - 4 or rank
-  local faction = UnitFactionGroup and UnitFactionGroup("player") == "Horde" and 1 or 0
-  local name = _G["PVP_RANK_" .. tostring(rank) .. "_" .. faction] or ("Rank " .. tostring(number))
-  return name, number
+  name = name or _G[key]
+  if not name and GetPVPRankInfo then
+    local ok, n = pcall(GetPVPRankInfo, rank, "player")
+    if ok and n then name = n end
+  end
+  return name or ("Rank " .. tostring(number)), number
 end
 
 function A.SpellKnown(spellID)

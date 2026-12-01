@@ -275,7 +275,18 @@ C_ChatInfo = {
 -- a message from another group member's NAVTOK
 function W.AddonMsg(sender, msg) W.Fire("CHAT_MSG_ADDON", "NAVTOK", msg, "PARTY", sender .. "-Testrealm") end
 function GetStatistic(id) return W.stats[id] or "--" end
+-- modern client / Forever: C_PvP match API (PVPMatchResults in Blizzard's camelot UI)
+C_PvP = {
+  GetScoreInfoByPlayerGuid = function() return W.bg.modernScore end,
+  GetActiveMatchDuration = function() return W.bg.modernDuration or 0 end,
+}
+function GetBattlefieldArenaFaction() return W.bg.myFaction end
 function UnitPVPRank() return W.pvpRank end
+-- Blizzard's GetText(key, gender): the localized global string, here "<key>/<gender>"
+function GetText(key, gender) return key .. "/" .. tostring(gender) end
+function UnitSex() return 2 end
+Enum = Enum or {}
+Enum.PvPRanks = { Rank_1 = 5 }
 function GetPVPRankInfo(rank) return "Rank" .. rank .. "Name", rank - 4 end
 function GetAchievementCategory(id) return W.achievementCategory[id] or -1 end
 function GetCategoryInfo(cat) local c = W.categories[cat] if c then return c.title, c.parent end end

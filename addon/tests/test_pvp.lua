@@ -134,3 +134,26 @@ H.test("pvp: after a session that was never saved (crash), the login check does 
   W.Fire("PLAYER_PVP_KILLS_CHANGED")
   H.eq(#H.EventsOfType(ns2, "pvp"), 1, "a milestone reached in play still posts")
 end)
+
+H.test("pvp: Forever rank = renown level of major faction 2800; title key like Blizzard's PVPRankFrame", function()
+  local ns = H.Boot({ setup = function(w) w.renown = { [2800] = 3 }; w.pvpRank = nil end })
+  W.Fire("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", 2800, 3, 3) -- nothing new
+  H.eq(#H.EventsOfType(ns, "pvp"), 0, "the login scan only seeds")
+  W.renown[2800] = 4
+  W.Fire("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", 2800, 4, 3)
+  local ev = H.EventsOfType(ns, "pvp")
+  H.eq(#ev, 1)
+  H.contains(ev[1].raw, '"sub":"rank"')
+  H.contains(ev[1].raw, '"rank":4')
+  -- renown level 4 = Enum.PvPRanks.Rank_4 = 8; the stub player is Alliance -> faction 1
+  H.contains(ev[1].raw, "PVP_RANK_8_1/2")
+  W.Fire("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", 2802, 9, 8) -- another faction: ignored
+  H.eq(#H.EventsOfType(ns, "pvp"), 1)
+end)
+
+H.test("pvp: Alliance characters use the _1 titles, Horde the _0 titles", function()
+  local ns = H.Boot({ setup = function(w) w.player.faction = "Alliance" end })
+  H.eq(ns.API.PvPRankInfo(5), "PVP_RANK_5_1/2")
+  local ns2 = H.Boot({ setup = function(w) w.player.faction = "Horde" end })
+  H.eq(ns2.API.PvPRankInfo(5), "PVP_RANK_5_0/2")
+end)

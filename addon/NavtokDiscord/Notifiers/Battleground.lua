@@ -10,6 +10,7 @@ N.BUCKET = 30
 N.MAX_POSTED = 50
 
 local function activeBattlefield()
+  if not GetBattlefieldStatus then return nil end -- not in Forever's UI (it uses C_PvP.*)
   local max = (GetMaxBattlefieldID and GetMaxBattlefieldID()) or MAX_BATTLEFIELD_QUEUES or 3
   for i = 1, max do
     local status, mapName, instanceID = GetBattlefieldStatus(i)
@@ -23,13 +24,13 @@ local function inBattleground()
   return inInstance and itype == "pvp"
 end
 
-function N:InstanceKeys()
+function N:InstanceKeys(runMsOverride)
   local mapName, instanceID = activeBattlefield()
   mapName = mapName or (GetRealZoneText and GetRealZoneText()) or "?"
   if instanceID and instanceID > 0 then
     return { mapName .. "#" .. instanceID }, mapName
   end
-  local runMs = GetBattlefieldInstanceRunTime and GetBattlefieldInstanceRunTime() or 0
+  local runMs = runMsOverride or (GetBattlefieldInstanceRunTime and GetBattlefieldInstanceRunTime()) or 0
   local start = time() - math.floor((runMs or 0) / 1000)
   local b = math.floor(start / self.BUCKET) * self.BUCKET
   -- neighbours too, so jitter across a bucket border still counts as the same instance
@@ -53,6 +54,13 @@ function N:MarkPosted(key)
 end
 
 function N:OwnRow()
+  -- Forever / modern client: C_PvP.GetScoreInfoByPlayerGuid (PVPScoreInfo)
+  if C_PvP and C_PvP.GetScoreInfoByPlayerGuid and UnitGUID then
+    local ok, info = pcall(C_PvP.GetScoreInfoByPlayerGuid, UnitGUID("player"))
+    if ok and type(info) == "table" then
+      return { kb = info.killingBlows, hk = info.honorableKills, deaths = info.deaths, honor = info.honorGained }
+    end
+  end
   local n = GetNumBattlefieldScores and GetNumBattlefieldScores() or 0
   local me = ns.playerName or UnitName("player")
   for i = 1, n do
@@ -65,22 +73,27 @@ function N:OwnRow()
 end
 
 function N:Result(winner)
+  -- Blizzard's own PVPMatchResults: the player's team won when the winner equals the player's
+  -- faction index (GetBattlefieldArenaFaction); anything but 0/1 is a draw
+  if GetBattlefieldArenaFaction and (winner == 0 or winner == 1) then
+    local ok, mine = pcall(GetBattlefieldArenaFaction)
+    if ok and (mine == 0 or mine == 1) then return winner == mine and "win" or "loss" end
+  end
   local faction = UnitFactionGroup("player")
   if winner == 0 then return faction == "Horde" and "win" or "loss" end
   if winner == 1 then return faction == "Alliance" and "win" or "loss" end
   return "draw"
 end
 
-function N:Check()
+-- Posts the result once per battleground instance. winner: 0 Horde / 1 Alliance (anything else:
+-- draw); runMs: how long the match ran.
+function N:Finish(winner, runMs)
   if self.waiting or not inBattleground() then return end
-  local winner = GetBattlefieldWinner and GetBattlefieldWinner()
-  if winner == nil then return end
-  local keys, mapName = self:InstanceKeys()
+  local keys, mapName = self:InstanceKeys(runMs)
   if self:IsPosted(keys) then return end
   self:MarkPosted(keys[1])
   self.waiting = true
   if RequestBattlefieldScoreData then RequestBattlefieldScoreData() end
-  local runMs = GetBattlefieldInstanceRunTime and GetBattlefieldInstanceRunTime() or 0
   ns.After(self.SCORE_DELAY, function()
     self.waiting = false
     local row = self:OwnRow()
@@ -99,7 +112,28 @@ function N:Check()
   end)
 end
 
+-- classic: the winner is polled on every scoreboard / status update
+function N:Check()
+  if self.waiting or not inBattleground() then return end
+  local winner = GetBattlefieldWinner and GetBattlefieldWinner()
+  if winner == nil then return end
+  self:Finish(winner, GetBattlefieldInstanceRunTime and GetBattlefieldInstanceRunTime() or 0)
+end
+
+-- Forever / modern client: PVP_MATCH_COMPLETE(winner, duration in seconds)
+function N:OnMatchComplete(winner, duration)
+  winner = tonumber(winner)
+  if winner == nil then return end
+  local secs = tonumber(duration)
+  if (not secs or secs <= 0) and C_PvP and C_PvP.GetActiveMatchDuration then
+    local ok, d = pcall(C_PvP.GetActiveMatchDuration)
+    secs = ok and tonumber(d) or 0
+  end
+  self:Finish(winner, (secs or 0) * 1000)
+end
+
 function N:Init()
+  ns.On("PVP_MATCH_COMPLETE", function(_, winner, duration) N:OnMatchComplete(winner, duration) end)
   ns.On("UPDATE_BATTLEFIELD_STATUS", function() N:Check() end)
   ns.On("UPDATE_BATTLEFIELD_SCORE", function() N:Check() end)
 end
