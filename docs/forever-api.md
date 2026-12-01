@@ -103,5 +103,5 @@ every event and API call the addon makes (`.luacheckrc` lists the globals). Find
 * Not found anywhere: `GetNumSpecGroups` / `GetNumTalentGroups` (dual spec detection by group
   count is unverified; only `C_SpecializationInfo.GetActiveSpecGroup` exists), `UNIT_HEALTH_FREQUENT`
   (harmless: `UNIT_HEALTH` is registered too), the classic `C_LootHistory.GetItem/GetPlayerInfo`
-  (guarded), `EQUIP_BIND_TRADEABLE_CONFIRM` is documented but not handled (BoE that stays tradeable
-  in a raid is not posted when equipped).
+  (guarded), `EQUIP_BIND_TRADEABLE_CONFIRM` is documented and handled by Equip.lua (registered in
+  a loop, next to `EQUIP_BIND_CONFIRM`).
