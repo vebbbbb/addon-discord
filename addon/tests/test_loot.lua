@@ -301,3 +301,17 @@ H.test("loot: a typical need win with gear, stats and effects fits without trimm
   H.ok(#payload <= B.MAX_PAYLOAD, "fits: " .. #payload)
   H.contains(payload, "DODGE1%,CRIT1%")
 end)
+
+H.test("loot: LOOT_ITEM_ROLL_WON (modern client) with rollType Need posts once with the roll; greed does not", function()
+  local ns = H.Boot()
+  local legs = "|cffa335ee|Hitem:3100::::::::60:::::|h[Epic Legs]|h|r"
+  W.items[3100] = { name = "Epic Legs", quality = 4, equipLoc = "INVTYPE_LEGS" }
+  W.Fire("LOOT_ITEM_ROLL_WON", legs, 1, 2, 44, false) -- Greed
+  H.eq(#H.EventsOfType(ns, "loot"), 0, "greed win is not a need win")
+  W.Fire("LOOT_ITEM_ROLL_WON", legs, 1, 1, 87, false) -- Need
+  W.Fire("LOOT_ITEM_ROLL_WON", legs, 1, 1, 87, false) -- fired twice: once
+  local ev = H.EventsOfType(ns, "loot")
+  H.eq(#ev, 1)
+  H.contains(ev[1].raw, '"roll":"need"')
+  H.contains(ev[1].raw, '"rollValue":87')
+end)

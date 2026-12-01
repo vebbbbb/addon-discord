@@ -328,3 +328,11 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
       effects (type `ItemSpellTriggerOnEquip`, text starting with `ITEM_SPELL_TRIGGER_ONEQUIP`).
       If either is empty the posts simply have no stats line; the effect parser (Compat.lua
       `A.EFFECTS`) only knows the English classic wording.
+- [ ] PvP rank posts: after a rank-up, the post names the right title for your faction (the
+      Alliance/Horde key follows Blizzard's PVPRankFrame: 1 = Alliance). `/dump C_MajorFactions.GetCurrentRenownLevel(2800)`
+      matches the rank shown in the character window.
+- [ ] Battleground result: finish a battleground and check the post (win/loss, kills, deaths, honor).
+      `PVP_MATCH_COMPLETE` and `C_PvP.GetScoreInfoByPlayerGuid` are the documented sources.
+- [ ] Need win: `LOOT_ITEM_ROLL_WON` fires for you with rollType 1 (Need); one post per item.
+- [ ] Dual spec: `GetNumSpecGroups` / `GetNumTalentGroups` do not exist in Blizzard's docs; check
+      that the "dual spec" post still comes when you buy the second spec.

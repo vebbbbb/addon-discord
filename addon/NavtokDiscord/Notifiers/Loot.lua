@@ -404,6 +404,13 @@ function N:Init()
   end
   ns.On("GET_ITEM_INFO_RECEIVED", function(_, itemId, success) N:OnItemInfo(itemId, success) end)
   ns.On("START_LOOT_ROLL", function(_, rollID) N:OnStartRoll(rollID) end)
+  -- Forever / modern client: a structured "you won this roll" event, the one Blizzard's own loot
+  -- toast uses: LOOT_ITEM_ROLL_WON(itemLink, quantity, rollType, roll, isUpgraded)
+  ns.On("LOOT_ITEM_ROLL_WON", function(_, link, _, rollType, roll)
+    if tonumber(rollType) == (LOOT_ROLL_TYPE_NEED or 1) and type(link) == "string" then
+      N:Won(link, tonumber(roll), true)
+    end
+  end)
 end
 
 function N:Test()

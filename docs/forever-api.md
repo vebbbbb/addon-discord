@@ -65,3 +65,43 @@ All checked in Forever's spell table; any one of a pair counts.
 | Master Swordsmith / Hammersmith / Axesmith | 17039 or 364164 / 17040 or 364167 / 17041 or 364165 |
 | Dragonscale / Elemental / Tribal Leatherworking | 10656 or 10657 / 10658 or 10659 / 10660 or 10661 |
 | Gnomish / Goblin Engineer | 20219 or 20220 / 20222 or 20221 |
+
+## Verified against Blizzard's own UI source (forever branch, build 1.60.1)
+
+Method: all 642 generated API documentation files and the UI Lua of the Forever game type
+("camelot": `[Game]` paths in the tocs, `Camelot/` folders) were downloaded and compared with
+every event and API call the addon makes (`.luacheckrc` lists the globals). Findings:
+
+* **Forever is the "camelot" game type** of the modern client: classic-style frames (skills,
+  reputation, PvP rank, paper doll) built on `C_SkillInfo`, `C_Reputation`, `C_MajorFactions`,
+  `C_Item.GetItemInfoInstant`, `C_PvP`, `C_LootHistory`.
+* **PvP rank = renown level of major faction 2800** (`PVPRankFrame.lua`:
+  `C_MajorFactions.GetMajorFactionProgressionInfo(2800).renownLevel`). Title key:
+  `PVP_RANK_<Enum.PvPRanks.Rank_1 + level - 1>_<1 for Alliance, 0 for Horde>` through
+  `GetText(key, UnitSex("player"))`. `UnitPVPRank` is not documented. NAVTOK follows the faction
+  (`MAJOR_FACTION_RENOWN_LEVEL_CHANGED`) and falls back to `UnitPVPRank`.
+* **Battleground result**: `PVP_MATCH_COMPLETE(winner, duration)`; the player's team won when
+  `winner == GetBattlefieldArenaFaction()`; own row from `C_PvP.GetScoreInfoByPlayerGuid`
+  (`killingBlows`, `honorableKills`, `deaths`, `honorGained`). `GetBattlefieldStatus/Winner/Score`
+  belong to the Cata UI only and are not relied on any more (kept as a fallback).
+* **Loot**: Forever uses the mainline loot history (`C_LootHistory.GetSortedDropsForEncounter`,
+  drop `lootListKey`, `itemHyperlink`, `winner.isSelf/state/roll`; `Enum.EncounterLootDropRollState`
+  NeedMainSpec 0 / NeedOffSpec 1). `LOOT_ITEM_ROLL_WON(itemLink, quantity, rollType, roll,
+  isUpgraded)` is the event Blizzard's loot toast uses; NAVTOK treats `rollType == LOOT_ROLL_TYPE_NEED`
+  as a Need win. Master loot events exist (`OPEN_MASTER_LOOT_LIST`, `UPDATE_MASTER_LOOT_LIST`).
+* **Death recap**: `C_DeathRecap.GetRecapEvents()[1]` is the event that caused the death
+  (`causedDeath = i == 1`), `sourceName` is its caster.
+* **Item stats**: `C_Item.GetItemStats(link)` and `C_TooltipInfo.GetHyperlink(link)` are
+  documented; tooltip line type `Enum.TooltipDataLineType.ItemSpellTriggerOnEquip` = 45 is the
+  "Equip:" effect, `lines[i].leftText` is its text (Blizzard's tooltip handler reads `leftText`
+  directly; `TooltipUtil.SurfaceArgs` was not found in these sources). What the Forever item
+  data returns for classic items is the one thing that cannot be read from the sources: see
+  VERIFY.md.
+* Not in the documentation but used by Blizzard's own UI code (so present): `GetItemInfo`-style
+  quest functions (`GetNumQuestChoices`, `GetQuestItemLink`, `GetQuestReward` ...), `IsInGroup`,
+  `IsInRaid`, `GetNumGroupMembers`, `GetAchievementInfo`, `GetAchievementCategory`, `GetCategoryInfo`.
+* Not found anywhere: `GetNumSpecGroups` / `GetNumTalentGroups` (dual spec detection by group
+  count is unverified; only `C_SpecializationInfo.GetActiveSpecGroup` exists), `UNIT_HEALTH_FREQUENT`
+  (harmless: `UNIT_HEALTH` is registered too), the classic `C_LootHistory.GetItem/GetPlayerInfo`
+  (guarded), `EQUIP_BIND_TRADEABLE_CONFIRM` is documented but not handled (BoE that stays tradeable
+  in a raid is not posted when equipped).
