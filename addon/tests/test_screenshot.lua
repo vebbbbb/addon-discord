@@ -154,3 +154,33 @@ H.test("screenshot: a failure while hiding the chat still takes the picture", fu
   W.Frame(); W.Frame(); W.Frame()
   H.eq(#W.screenshots, 1, "screenshot taken")
 end)
+
+H.test("screenshot: EllesmereUI chat - panel, and every frame anchored to it, is hidden for the picture", function()
+  local ns = boot()
+  local bg = CreateFrame("Frame", nil, UIParent)
+  local smf = CreateFrame("ScrollingMessageFrame", nil, bg)
+  local ext = CreateFrame("Frame", nil, UIParent) -- tab area, anchored to the panel
+  ext:SetPoint("BOTTOMLEFT", bg, "TOPLEFT", 0, 0)
+  local border = CreateFrame("Frame", nil, UIParent) -- border, anchored to the tab area
+  border:SetPoint("TOPLEFT", ext, "TOPLEFT", -2, 2)
+  local bag = CreateFrame("Frame", nil, UIParent) -- unrelated: anchored to the screen
+  bag:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", 0, 0)
+  _G.EllesmereUI = { _chatCFD = function(cf) return cf == ChatFrame1 and { bg = bg } or {} end }
+  local seen = {}
+  local orig = Screenshot
+  Screenshot = function()
+    seen = { bg = bg:GetAlpha(), smf = smf:GetAlpha(), ext = ext:GetAlpha(), border = border:GetAlpha(), bag = bag:GetAlpha() }
+    orig()
+  end
+  ns.EmitNow("loot", { itemId = 1 })
+  W.Frame(); W.Frame(); W.Frame()
+  Screenshot = orig
+  _G.EllesmereUI = nil
+  H.eq(seen.bg, 0, "panel hidden")
+  H.eq(seen.smf, 0, "message frame hidden")
+  H.eq(seen.ext, 0, "frame anchored to the panel hidden")
+  H.eq(seen.border, 0, "frame anchored to that frame hidden")
+  H.eq(seen.bag, 1, "unrelated frame untouched")
+  H.eq(bg:GetAlpha(), 1, "restored")
+  H.eq(border:GetAlpha(), 1, "restored")
+end)

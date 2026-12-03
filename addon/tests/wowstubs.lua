@@ -100,6 +100,11 @@ function FrameMT:GetEffectiveScale() return self.scale end
 function FrameMT:SetSize(w, h) self.w, self.h = w, h end
 function FrameMT:SetPoint(...) self.points[#self.points + 1] = { ... } end
 function FrameMT:ClearAllPoints() self.points = {} end
+function FrameMT:GetPoint(i)
+  local p = self.points[i or 1]
+  if p then return p[1], p[2], p[3], p[4], p[5] end
+end
+function FrameMT:GetParent() return self.parent end
 function FrameMT:SetAllPoints() end
 function FrameMT:SetFrameStrata(s) self.strata = s end
 function FrameMT:SetFrameLevel(l) self.level = l end

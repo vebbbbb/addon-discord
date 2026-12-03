@@ -336,3 +336,7 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
 - [ ] Need win: `LOOT_ITEM_ROLL_WON` fires for you with rollType 1 (Need); one post per item.
 - [ ] Dual spec: `GetNumSpecGroups` / `GetNumTalentGroups` do not exist in Blizzard's docs; check
       that the "dual spec" post still comes when you buy the second spec.
+- [ ] EllesmereUI chat (Interface 16001 is in its toc): in a posted screenshot the chat text, the
+      tab strip, the panel border and the sidebar are all gone. NAVTOK hides the panel from
+      `EllesmereUI._chatCFD(ChatFrameN).bg`/`.sidebar` and every frame anchored to it. If something
+      is still visible, send a screenshot and `/fstack` output of that piece.

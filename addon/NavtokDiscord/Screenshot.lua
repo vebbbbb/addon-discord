@@ -43,17 +43,47 @@ local function forbidden(f)
   return not ok or res and true or false
 end
 
+-- EllesmereUI chat draws the text in its own message frames over a panel (EllesmereUI._chatCFD(chatFrame).bg);
+-- its tab strip, panel border and sidebar are further unnamed frames anchored to that panel.
+local function ellesmerePanels()
+  local out = {}
+  local E = _G.EllesmereUI
+  local cfd = type(E) == "table" and E._chatCFD
+  if type(cfd) ~= "function" then return out end
+  for i = 1, NUM_CHAT_WINDOWS or 10 do
+    local cf = _G["ChatFrame" .. i]
+    if cf then
+      local ok, d = pcall(cfd, cf)
+      if ok and type(d) == "table" then
+        for _, key in ipairs({ "bg", "sidebar" }) do
+          local p = d[key]
+          if type(p) == "table" and p.SetAlpha and p ~= UIParent and p ~= WorldFrame and not forbidden(p) then
+            out[p] = true
+          end
+        end
+      end
+    end
+  end
+  return out
+end
+
 local function scanChatLike()
   if not EnumerateFrames then return {} end
   if GetTime() - scannedAt < 60 or (InCombatLockdown and InCombatLockdown() and scannedAt > -1000) then
     return scanned
   end
   scanned, scannedAt = {}, GetTime()
+  local panels = ellesmerePanels()
+  local anchoredTo = next(panels) and {} or nil -- frame -> the frame its first anchor points to
   local f = EnumerateFrames()
   local guard = 0
-  while f and guard < 50000 do
+  while f and guard < 300000 do -- a big UI can have far more than 50000 frames; late ones matter most
     guard = guard + 1
     if not forbidden(f) then
+      if anchoredTo then
+        local okp, _, rel = pcall(f.GetPoint, f, 1)
+        if okp and type(rel) == "table" then anchoredTo[f] = rel end
+      end
       local ok, otype = pcall(f.GetObjectType, f)
       local okName, name = pcall(function() return f.GetName and f:GetName() end)
       if not okName then name = nil end
@@ -63,6 +93,20 @@ local function scanChatLike()
       end
     end
     f = EnumerateFrames(f)
+  end
+  if anchoredTo then
+    -- everything anchored (directly or through another such frame) to an EllesmereUI chat panel
+    for _ = 1, 4 do
+      local grew = false
+      for fr, rel in pairs(anchoredTo) do
+        if panels[rel] and not panels[fr] and fr ~= UIParent and fr ~= WorldFrame and fr.SetAlpha
+          and fr.GetName and fr:GetName() ~= "NavtokDiscordBarcode" then
+          panels[fr], grew = true, true
+        end
+      end
+      if not grew then break end
+    end
+    for fr in pairs(panels) do scanned[#scanned + 1] = fr end
   end
   return scanned
 end
