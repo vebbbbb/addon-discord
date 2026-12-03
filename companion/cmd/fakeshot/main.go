@@ -12,9 +12,13 @@ import (
 	"image/color"
 	"image/draw"
 	"image/jpeg"
+	_ "image/png"
 	"os"
 	"path/filepath"
 	"time"
+
+	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
 
 	"github.com/vebbbbb/addon-discord/companion/internal/barcode"
 	"github.com/vebbbbb/addon-discord/companion/internal/event"
@@ -29,6 +33,9 @@ func main() {
 	h := flag.Int("h", 1080, "height")
 	q := flag.Int("q", 75, "JPEG quality")
 	test := flag.Bool("test", true, "mark as test event")
+	base := flag.String("image", "", "use this picture (jpg, png or webp) as the screenshot instead of the plain gradient")
+	zone := flag.String("zone", "", "zone text of a level event (default Elwynn Forest)")
+	classID := flag.Int("class", 8, "class id (1 warrior, 2 paladin, 3 hunter, 4 rogue, 5 priest, 7 shaman, 8 mage, 9 warlock, 11 druid)")
 	flag.Parse()
 	samples := map[string]map[string]string{
 		"loot":       {"itemId": "19019", "quality": "5", "count": "1", "item": "Thunderfury, Blessed Blade of the Windseeker"},
@@ -51,8 +58,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, "unknown type", *typ)
 		os.Exit(2)
 	}
+	if *zone != "" && *typ == "level" {
+		data = map[string]string{"zone": *zone}
+	}
 	now := time.Now()
-	e := &event.Event{Type: *typ, Test: *test, TS: now.Unix(), Seq: int64(now.Nanosecond() % 100000), Char: *char, ClassID: 8, Level: *level, Data: data}
+	e := &event.Event{Type: *typ, Test: *test, TS: now.Unix(), Seq: int64(now.Nanosecond() % 100000), Char: *char, ClassID: *classID, Level: *level, Data: data}
 	g, err := barcode.Encode(event.EncodePayload(e))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -64,6 +74,20 @@ func main() {
 		for x := 0; x < *w; x++ {
 			img.Set(x, y, color.RGBA{uint8(40 + x*80 / *w), uint8(60 + y*100 / *h), 90, 255})
 		}
+	}
+	if *base != "" {
+		f, err := os.Open(*base)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		pic, _, err := image.Decode(f)
+		f.Close()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "cannot read the picture:", err)
+			os.Exit(1)
+		}
+		xdraw.CatmullRom.Scale(img, img.Bounds(), pic, pic.Bounds(), xdraw.Src, nil)
 	}
 	draw.Draw(img, code.Bounds().Add(image.Pt(*w-code.Bounds().Dx(), 0)), code, image.Point{}, draw.Src)
 	var buf bytes.Buffer
