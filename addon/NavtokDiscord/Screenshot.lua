@@ -67,23 +67,56 @@ local function ellesmerePanels()
   return out
 end
 
+-- Everything of EllesmereUI's chat for the picture: the panel, its sidebar, their children (the message
+-- frames), and the frames anchored to them (tab strip, panel border, tab area). Works from the panel
+-- and the direct children of UIParent only, so it never depends on walking every frame of the UI.
+local function ellesmereFrames()
+  local panels = ellesmerePanels()
+  if not next(panels) then return {} end
+  local function skip(fr)
+    return fr == UIParent or fr == WorldFrame or not fr.SetAlpha or forbidden(fr)
+      or (fr.GetName and fr:GetName() == "NavtokDiscordBarcode")
+  end
+  for p in pairs(panels) do
+    if p.GetChildren then
+      for _, ch in ipairs({ select(2, pcall(p.GetChildren, p)) }) do
+        if type(ch) == "table" and not skip(ch) then panels[ch] = true end
+      end
+    end
+  end
+  local anchored = {}
+  if UIParent and UIParent.GetChildren then
+    for _, fr in ipairs({ select(2, pcall(UIParent.GetChildren, UIParent)) }) do
+      if type(fr) == "table" and not skip(fr) then
+        local ok, _, rel = pcall(fr.GetPoint, fr, 1)
+        if ok and type(rel) == "table" then anchored[fr] = rel end
+      end
+    end
+  end
+  for _ = 1, 4 do
+    local grew = false
+    for fr, rel in pairs(anchored) do
+      if panels[rel] and not panels[fr] then panels[fr], grew = true, true end
+    end
+    if not grew then break end
+  end
+  local out = {}
+  for fr in pairs(panels) do out[#out + 1] = fr end
+  return out
+end
+
 local function scanChatLike()
   if not EnumerateFrames then return {} end
   if GetTime() - scannedAt < 60 or (InCombatLockdown and InCombatLockdown() and scannedAt > -1000) then
     return scanned
   end
   scanned, scannedAt = {}, GetTime()
-  local panels = ellesmerePanels()
-  local anchoredTo = next(panels) and {} or nil -- frame -> the frame its first anchor points to
   local f = EnumerateFrames()
   local guard = 0
   while f and guard < 300000 do -- a big UI can have far more than 50000 frames; late ones matter most
     guard = guard + 1
     if not forbidden(f) then
-      if anchoredTo then
-        local okp, _, rel = pcall(f.GetPoint, f, 1)
-        if okp and type(rel) == "table" then anchoredTo[f] = rel end
-      end
+
       local ok, otype = pcall(f.GetObjectType, f)
       local okName, name = pcall(function() return f.GetName and f:GetName() end)
       if not okName then name = nil end
@@ -94,26 +127,13 @@ local function scanChatLike()
     end
     f = EnumerateFrames(f)
   end
-  if anchoredTo then
-    -- everything anchored (directly or through another such frame) to an EllesmereUI chat panel
-    for _ = 1, 4 do
-      local grew = false
-      for fr, rel in pairs(anchoredTo) do
-        if panels[rel] and not panels[fr] and fr ~= UIParent and fr ~= WorldFrame and fr.SetAlpha
-          and fr.GetName and fr:GetName() ~= "NavtokDiscordBarcode" then
-          panels[fr], grew = true, true
-        end
-      end
-      if not grew then break end
-    end
-    for fr in pairs(panels) do scanned[#scanned + 1] = fr end
-  end
   return scanned
 end
 
 local function chatFrames()
   local list = {}
   for _, f in ipairs(scanChatLike()) do list[#list + 1] = f end
+  for _, f in ipairs(ellesmereFrames()) do list[#list + 1] = f end
   for _, name in ipairs((ns.settings or ns.DEFAULTS).hideFrames or {}) do
     if _G[name] then list[#list + 1] = _G[name] end
   end

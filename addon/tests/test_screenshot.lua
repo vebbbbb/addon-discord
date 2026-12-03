@@ -184,3 +184,22 @@ H.test("screenshot: EllesmereUI chat - panel, and every frame anchored to it, is
   H.eq(bg:GetAlpha(), 1, "restored")
   H.eq(border:GetAlpha(), 1, "restored")
 end)
+
+H.test("screenshot: EllesmereUI chat is hidden even when the frame walk finds nothing (huge UI)", function()
+  local ns = boot()
+  local bg = CreateFrame("Frame", nil, UIParent)
+  local smf = CreateFrame("ScrollingMessageFrame", nil, bg)
+  local strip = CreateFrame("Frame", nil, UIParent)
+  strip:SetPoint("BOTTOMLEFT", bg, "TOPLEFT", 0, 0)
+  _G.EllesmereUI = { _chatCFD = function(cf) return cf == ChatFrame1 and { bg = bg } or {} end }
+  local walk = EnumerateFrames
+  EnumerateFrames = function() return nil end
+  local seen = {}
+  local orig = Screenshot
+  Screenshot = function() seen = { smf = smf:GetAlpha(), strip = strip:GetAlpha() } orig() end
+  ns.EmitNow("loot", { itemId = 1 })
+  W.Frame(); W.Frame(); W.Frame()
+  Screenshot, EnumerateFrames, _G.EllesmereUI = orig, walk, nil
+  H.eq(seen.smf, 0, "message frame found through the panel")
+  H.eq(seen.strip, 0, "tab strip found through UIParent")
+end)

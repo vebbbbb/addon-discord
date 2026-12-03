@@ -105,6 +105,13 @@ function FrameMT:GetPoint(i)
   if p then return p[1], p[2], p[3], p[4], p[5] end
 end
 function FrameMT:GetParent() return self.parent end
+function FrameMT:GetChildren()
+  local out = {}
+  for _, f in ipairs(W.frames) do
+    if f.parent == self and f.ftype ~= "Texture" and f.ftype ~= "FontString" then out[#out + 1] = f end
+  end
+  return unpack(out)
+end
 function FrameMT:SetAllPoints() end
 function FrameMT:SetFrameStrata(s) self.strata = s end
 function FrameMT:SetFrameLevel(l) self.level = l end
