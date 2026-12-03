@@ -663,7 +663,12 @@ func Build(e *event.Event, o Options) Message {
 		}
 		em.Description = strings.TrimPrefix(em.Description+b.String(), "\n")
 	}
-	if g := e.Get("group"); g != "" && (e.Type == "dungeon" || e.Type == "rare" || e.Type == "bg") {
+	// A group post is made by ONE member (the alphabetically first), but it is everyone's: the
+	// header and the search line name the whole group instead of only the poster.
+	members := ""
+	if g := oneLine(e.Get("group")); strings.Contains(g, ",") && (e.Type == "dungeon" || e.Type == "rare" || e.Type == "bg") {
+		members = g
+	} else if g != "" && (e.Type == "dungeon" || e.Type == "rare" || e.Type == "bg") {
 		em.Fields = append(em.Fields, EmbedField{Name: "Group", Value: mdEscape(g)})
 	}
 	// titles are built from game text (item, zone, quest, character names): escape markdown
@@ -681,12 +686,19 @@ func Build(e *event.Event, o Options) Message {
 	if e.Level > 0 && e.Type != "level" {
 		author += fmt.Sprintf(" (%d)", e.Level)
 	}
+	if members != "" {
+		author = members
+	}
 	em.Author = &EmbedAuthor{Name: author}
 	em.Timestamp = time.Unix(e.TS, 0).UTC().Format(time.RFC3339)
 	em.Footer = &EmbedFooter{Text: "NAVTOK DISCORD"}
 	// A small grey line of plain text: Discord search reliably indexes message text (not embeds),
 	// so "Kjell death" or "Kjell need" finds the posts.
-	msg := Sanitize(Message{Content: "-# " + mdEscape(oneLine(e.Char)) + " · " + SearchTag(e), Embeds: []Embed{em}})
+	who := oneLine(e.Char)
+	if members != "" {
+		who = members // "Kjell dungeon" finds the post whoever of the group posted it
+	}
+	msg := Sanitize(Message{Content: "-# " + mdEscape(who) + " · " + SearchTag(e), Embeds: []Embed{em}})
 	if o.HasImage {
 		msg.Embeds[0].Image = &EmbedImage{URL: "attachment://" + ImageName}
 		msg.Attachments = []Attachment{{ID: 0, Filename: ImageName}}

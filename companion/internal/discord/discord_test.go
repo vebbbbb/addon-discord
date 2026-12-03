@@ -373,7 +373,7 @@ func TestPvPGroupAndDeathMilestones(t *testing.T) {
 		t.Fatalf("%q", d.Description)
 	}
 	g := Build(ev("dungeon", map[string]string{"encounter": "Edwin VanCleef", "instance": "Deadmines", "group": "Veb, Kjell"}), o).Embeds[0]
-	if len(g.Fields) != 1 || g.Fields[0].Name != "Group" || g.Fields[0].Value != "Veb, Kjell" {
+	if len(g.Fields) != 0 || g.Author.Name != "Veb, Kjell" {
 		t.Fatalf("%+v", g.Fields)
 	}
 }
@@ -546,5 +546,20 @@ func TestStatsLine(t *testing.T) {
 	}
 	if got := Build(ev("loot", map[string]string{"item": "X", "quality": "4"}), Options{}).Embeds[0].Description; got != "Epic item" {
 		t.Fatalf("no stats: %q", got)
+	}
+}
+
+func TestGroupPostNamesTheWholeGroup(t *testing.T) {
+	m := Build(ev("dungeon", map[string]string{"encounter": "Shade of Eranikus", "instance": "Sunken Temple",
+		"group": "Jopindo, Lynøkså, Ma, Veb, Harley"}), Options{})
+	if m.Embeds[0].Author.Name != "Jopindo, Lynøkså, Ma, Veb, Harley" {
+		t.Fatalf("author %q", m.Embeds[0].Author.Name)
+	}
+	if m.Content != "-# Jopindo, Lynøkså, Ma, Veb, Harley · dungeon" || len(m.Embeds[0].Fields) != 0 {
+		t.Fatalf("content %q fields %v", m.Content, m.Embeds[0].Fields)
+	}
+	solo := Build(ev("dungeon", map[string]string{"encounter": "X", "group": "Jopindo"}), Options{})
+	if solo.Embeds[0].Author.Name == "Jopindo" || len(solo.Embeds[0].Fields) != 1 {
+		t.Fatalf("a one-name group keeps the poster header and the Group field: %q %v", solo.Embeds[0].Author.Name, solo.Embeds[0].Fields)
 	}
 }
