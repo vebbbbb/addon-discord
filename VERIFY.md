@@ -347,3 +347,10 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
       cloak; the post names the item, gear type and cost. `GetMerchantItemCostItem(index, i)` must
       return a `currency:3469` link for the cost (Blizzard's merchant frame reads it the same way);
       if the link is an item or nil on Forever, nothing posts.
+- [ ] Reputation vendors (Alterac Valley / Warsong Gulch / Arathi Basin): buy a reward; the post
+      shows the faction and standing. `C_TooltipInfo.GetMerchantItem(slot)` must contain the line
+      "Requires <faction> - <standing>" (built from `ITEM_REQ_REPUTATION`); gold-only gear without a
+      reputation requirement is intentionally not posted.
+- [ ] Weekly quest (Dire Maul, Pix Xizzix): open the Undermine Satchel (item 271994): one post with the
+      Gold Nugget / Huge Quartz Gem / Silver Necklace / Gold Ring and its vendor value, the other loot
+      as bullets. The satchel loot must arrive as "You receive loot" lines.

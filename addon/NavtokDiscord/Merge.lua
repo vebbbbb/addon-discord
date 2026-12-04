@@ -27,6 +27,7 @@ function M.Rank(t, d)
   if t == "unlock" and d.sub == "legacy" then return 5 end
   if t == "unlock" then return 55 end
   if t == "loot" then return 50 end
+  if t == "weekly" then return 62 end
   if t == "buy" then return 49 end
   if t == "equip" then return 48 end
   if t == "recipe" then return 46 end
@@ -61,6 +62,7 @@ function M.Line(it)
   if t == "loot" then
     return (d.roll == "need" and "Won [%s] (Need)" or "Looted [%s]"):format(d.item or "?")
   end
+  if t == "weekly" then return ("Weekly: %s"):format(d.item or "?") end
   if t == "buy" then
     return (tonumber(d.count) or 1) > 1 and ("Bought %s items"):format(d.count) or ("Bought [%s]"):format(d.item or "?")
   end

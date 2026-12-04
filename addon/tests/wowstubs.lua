@@ -316,7 +316,7 @@ function GetItemInfo(link)
   local id = tonumber(tostring(link):match("item:(%d+)")) or tonumber(link)
   local it = W.items[id]
   if not it then return nil end
-  return it.name, link, it.quality, 60, 60, "Armor", "Plate", 1, it.equipLoc or "INVTYPE_CHEST"
+  return it.name, link, it.quality, 60, 60, "Armor", "Plate", 1, it.equipLoc or "INVTYPE_CHEST", nil, it.sellPrice
 end
 function GetItemStats(link)
   local id = tonumber(tostring(link):match("item:(%d+)")) or tonumber(link)
@@ -347,8 +347,13 @@ function IsEquippableItem(link)
   return (it.equipLoc or "INVTYPE_CHEST") ~= ""
 end
 W.hooks = {}
+-- like the real one, several hooks on the same function all run (in the order they were added)
+local function addHook(name, fn)
+  local prev = W.hooks[name]
+  W.hooks[name] = prev and function(...) prev(...) fn(...) end or fn
+end
 function hooksecurefunc(a, b, c)
-  if type(a) == "table" then W.hooks["C_Container." .. b] = c else W.hooks[a] = b end
+  if type(a) == "table" then addHook("C_Container." .. b, c) else addHook(a, b) end
 end
 W.bags = {}          -- [bag][slot] = link
 W.equipped = {}      -- [slot] = link
@@ -356,6 +361,20 @@ W.cursor = nil       -- link on the cursor
 -- vendor: W.merchant[index] = { link, costs = { { value, link } ... } }
 W.merchant = {}
 function BuyMerchantItem(index, qty) if W.hooks.BuyMerchantItem then W.hooks.BuyMerchantItem(index, qty) end end
+-- merchant tooltip: W.merchant[index].tooltip = list of lines; price in copper
+C_MerchantFrame = { GetItemInfo = function(index)
+  local m = W.merchant[index]
+  return m and { name = "x", price = m.price or 0, hasExtendedCost = m.costs and #m.costs > 0 or false } or nil
+end }
+ITEM_REQ_REPUTATION = "Requires %s - %s"
+C_TooltipInfo = C_TooltipInfo or {}
+C_TooltipInfo.GetMerchantItem = function(index)
+  local m = W.merchant[index]
+  if not (m and m.tooltip) then return nil end
+  local lines = {}
+  for i, t in ipairs(m.tooltip) do lines[i] = { leftText = t, type = 0 } end
+  return { lines = lines }
+end
 function GetMerchantItemLink(index) return W.merchant[index] and W.merchant[index].link end
 function GetMerchantItemCostInfo(index) return W.merchant[index] and #(W.merchant[index].costs or {}) or 0 end
 function GetMerchantItemCostItem(index, i)

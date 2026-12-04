@@ -92,7 +92,8 @@ posted.
 | `G` | legacy | achievementId, text, group, llvl (legacy level now), lup (levels gained with it) | group, text |
 | `E` | rare | npcId, classification, mobLevel, npc, zone, subzone | subzone, zone, npc |
 | `Q` | equip | itemId, quality, slot, item, gear, stats | item |
-| `Y` | buy | itemId, quality, item, count, cost (`1792:4000,3469:225` = amount per currency id), gear, stats, items (`name~gear~quality; ...`, whole entries dropped from the end first) | items, stats, item |
+| `W` | weekly | itemId, quality, item, value (vendor sell price in copper), more (other loot of the satchel) | more, item |
+| `Y` | buy | itemId, quality, item, count, cost (`0:123450,1792:4000,3469:225` = amount per currency id, 0 = money in copper), gear, stats, rep (`Faction~Standing`), items (`name~gear~quality; ...`, whole entries dropped from the end first) | items, stats, item |
 | `P` | recipe | itemId, quality, item, learned | learned, item |
 | `U` | quest | sub (attunement/tier05/epic/dungeon/allowlist), questId, itemId, quality, stage, item, extra, quest | quest, extra, item |
 | `H` | pvp | sub (rank/hk/worldpvp/kill), count, rank, duration, shotSeq, zone, extra, group, victims | victims, zone, group, extra |

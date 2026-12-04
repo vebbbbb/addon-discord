@@ -54,12 +54,12 @@ func (e *Event) Int(k string) int {
 }
 
 // Types lists the known event types in display order.
-var Types = []string{"loot", "skill", "level", "reputation", "death", "dungeon", "bg", "legacy", "rare", "equip", "recipe", "quest", "unlock", "pvp", "buy"}
+var Types = []string{"loot", "skill", "level", "reputation", "death", "dungeon", "bg", "legacy", "rare", "equip", "recipe", "quest", "unlock", "pvp", "buy", "weekly"}
 
 // typeCodes and fields mirror Barcode.lua (TYPE_CODES / FIELDS).
 var typeCodes = map[string]string{
 	"L": "loot", "S": "skill", "V": "level", "R": "reputation",
-	"D": "death", "K": "dungeon", "B": "bg", "G": "legacy", "E": "rare", "Q": "equip", "P": "recipe", "U": "quest", "M": "unlock", "H": "pvp", "Y": "buy",
+	"D": "death", "K": "dungeon", "B": "bg", "G": "legacy", "E": "rare", "Q": "equip", "P": "recipe", "U": "quest", "M": "unlock", "H": "pvp", "Y": "buy", "W": "weekly",
 }
 
 var fields = map[string][]string{
@@ -74,7 +74,8 @@ var fields = map[string][]string{
 	"rare":       {"npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group", "more"},
 	"pvp":        {"sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims", "more"},
 	"equip":      {"itemId", "quality", "slot", "item", "gear", "stats", "more"},
-	"buy":        {"itemId", "quality", "item", "count", "cost", "gear", "stats", "items", "more"},
+	"weekly":     {"itemId", "quality", "item", "value", "more"},
+	"buy":        {"itemId", "quality", "item", "count", "cost", "gear", "stats", "rep", "items", "more"},
 	"recipe":     {"itemId", "quality", "item", "learned", "more"},
 	"quest":      {"sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest", "more"},
 	"unlock":     {"sub", "rank", "skill", "extra", "from", "more"},

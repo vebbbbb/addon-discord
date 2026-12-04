@@ -117,6 +117,37 @@ function A.StatsText(link)
   return table.concat(out, ",")
 end
 
+-- gold price (copper) of a merchant slot, 0 when it is paid in currencies only
+function A.MerchantPrice(index)
+  if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+    local ok, info = pcall(C_MerchantFrame.GetItemInfo, index)
+    if ok and type(info) == "table" then return tonumber(info.price) or 0 end
+  end
+  if GetMerchantItemInfo then
+    local ok, _, _, price = pcall(GetMerchantItemInfo, index)
+    if ok then return tonumber(price) or 0 end
+  end
+  return 0
+end
+
+-- faction, standing of the reputation a merchant item requires (the tooltip line "Requires <faction> -
+-- <standing>", built from the client's own ITEM_REQ_REPUTATION string), nil when it needs none
+function A.MerchantRep(index)
+  if not (C_TooltipInfo and C_TooltipInfo.GetMerchantItem) then return nil end
+  local ok, data = pcall(C_TooltipInfo.GetMerchantItem, index)
+  if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
+  local surface = TooltipUtil and TooltipUtil.SurfaceArgs
+  local pattern = ns.FormatToPattern(ITEM_REQ_REPUTATION or "Requires %s - %s")
+  for _, line in ipairs(data.lines) do
+    if surface then pcall(surface, line) end
+    local text = type(line) == "table" and line.leftText
+    if type(text) == "string" then
+      local faction, standing = plain(text):match(pattern)
+      if faction and standing then return faction, standing end
+    end
+  end
+end
+
 function A.IsEquippable(item)
   if IsEquippableItem then return IsEquippableItem(item) end
   if C_Item and C_Item.IsEquippableItem then return C_Item.IsEquippableItem(item) end

@@ -16,7 +16,7 @@ B.SEP = "\31"            -- ASCII unit separator between payload fields
 B.TYPE_CODES = {
   loot = "L", skill = "S", level = "V", reputation = "R",
   death = "D", dungeon = "K", bg = "B", legacy = "G", rare = "E", equip = "Q", recipe = "P", quest = "U", unlock = "M",
-  pvp = "H", buy = "Y",
+  pvp = "H", buy = "Y", weekly = "W",
 }
 
 -- Type specific payload fields, in order. Shared with the companion (internal/event/payload.go).
@@ -33,7 +33,8 @@ B.FIELDS = {
   rare       = { "npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group", "more" },
   pvp        = { "sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims", "more" },
   equip      = { "itemId", "quality", "slot", "item", "gear", "stats", "more" },
-  buy        = { "itemId", "quality", "item", "count", "cost", "gear", "stats", "items", "more" },
+  weekly     = { "itemId", "quality", "item", "value", "more" },
+  buy        = { "itemId", "quality", "item", "count", "cost", "gear", "stats", "rep", "items", "more" },
   recipe     = { "itemId", "quality", "item", "learned", "more" },
   quest      = { "sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest", "more" },
   unlock     = { "sub", "rank", "skill", "extra", "from", "more" },
@@ -45,7 +46,8 @@ B.TRIM_ORDER = {
   death = { "more", "subzone", "killer", "zone" }, dungeon = { "more", "instance", "group", "encounter" },
   bg = { "more", "group", "bg" }, legacy = { "group", "more", "text" }, rare = { "more", "subzone", "group", "zone", "npc" },
   pvp = { "more", "victims", "zone", "group", "extra" },
-  equip = { "more", "stats", "item" }, buy = { "more", "items", "stats", "item" }, recipe = { "more", "learned", "item" },
+  equip = { "more", "stats", "item" }, buy = { "more", "items", "stats", "item" },
+  weekly = { "more", "item" }, recipe = { "more", "learned", "item" },
   quest = { "more", "quest", "extra", "item" },
   unlock = { "more", "extra", "skill" },
 }

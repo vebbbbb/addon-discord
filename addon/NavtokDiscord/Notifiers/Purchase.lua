@@ -1,5 +1,7 @@
--- Notifiers/Purchase.lua: gear bought from a vendor with a tracked currency: the Tarnished Undermine
--- Real (Pix Xizzix: belts, cloaks, trinkets, rings, relics) and Honor Points (PvP gear).
+-- Notifiers/Purchase.lua: gear bought from a vendor with a tracked currency - the Tarnished Undermine
+-- Real (Pix Xizzix: belts, cloaks, trinkets, rings, relics) and Honor Points (PvP gear) - or gear that
+-- needs reputation ("Requires Stormpike Guard - Revered": the Alterac Valley, Warsong Gulch and Arathi
+-- Basin vendors and every other reputation vendor). The gold part of the price is shown too.
 --
 -- BuyMerchantItem(index, quantity) is hooked (Blizzard's merchant frame calls it after the
 -- confirmation popup). The item, its gear type and the currency cost are read from the merchant
@@ -44,12 +46,16 @@ function N:OnBuy(index, quantity)
   local link = GetMerchantItemLink(index)
   local id = itemIdOf(link)
   if not id then return end
-  local costs = trackedCosts(index)
-  if not costs then return end
+  local costs = trackedCosts(index) or {}
+  local faction, standing = ns.API.MerchantRep(index)
+  if not next(costs) and not faction then return end
   local gear = ns.API.GearText(link)
   if not gear then return end -- reagents, crates, tokens: not gear
+  local gold = ns.API.MerchantPrice(index)
+  if gold > 0 then costs[0] = gold end -- currency id 0 = money, in copper
   local qty = math.max(1, tonumber(quantity) or 1)
-  self.pending[#self.pending + 1] = { id = id, link = link, gear = gear, costs = costs, qty = qty, at = GetTime() }
+  self.pending[#self.pending + 1] = { id = id, link = link, gear = gear, costs = costs, qty = qty, at = GetTime(),
+    rep = faction and (faction .. "~" .. standing) or nil }
 end
 
 local function patterns()
@@ -70,7 +76,7 @@ function N:Confirm(p)
   end
   b.last = GetTime()
   b.items[#b.items + 1] = {
-    id = p.id, link = p.link, gear = p.gear, qty = p.qty, quality = quality or 1,
+    id = p.id, link = p.link, gear = p.gear, qty = p.qty, quality = quality or 1, rep = p.rep,
     name = name or p.link:match("%[(.-)%]") or ("item " .. p.id),
   }
   for cur, each in pairs(p.costs) do b.costs[cur] = (b.costs[cur] or 0) + each * p.qty end
@@ -114,6 +120,7 @@ function N:Flush()
   ns.Emit("buy", {
     itemId = first.id, quality = first.quality, item = first.name, gear = first.gear,
     stats = #b.items == 1 and ns.API.StatsText(first.link) or nil,
+    rep = first.rep,
     count = units > 1 and units or nil, cost = costText(b.costs),
     items = #more > 0 and table.concat(more, "; ") or nil,
   }, { kind = "buy" })

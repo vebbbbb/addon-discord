@@ -118,3 +118,24 @@ H.test("buy: many items are trimmed from the end to fit the barcode", function()
   H.contains(payload, "1792:50000,3469:500")
   H.ok(not payload:find("Number 10", 1, true), "the last items were dropped whole")
 end)
+
+H.test("buy: reputation vendors (Alterac Valley etc.) post, with the faction and the gold price", function()
+  local ns = H.Boot()
+  local l = vendor(21, "Stormpike Insignia", 4, "INVTYPE_NECK", 4, 0, {})
+  W.merchant[1].price = 123450
+  W.merchant[1].tooltip = { "Stormpike Insignia", "Requires Stormpike Guard - Revered" }
+  BuyMerchantItem(1, 1)
+  W.Fire("CHAT_MSG_LOOT", "You receive item: " .. l .. ".")
+  W.Advance(3.2)
+  local ev = H.EventsOfType(ns, "buy")
+  H.eq(#ev, 1)
+  H.contains(ev[1].raw, '"cost":"0:123450"')
+  H.contains(ev[1].raw, '"rep":"Stormpike Guard~Revered"')
+  -- gold only, no reputation: not a tracked purchase
+  local l2 = vendor(22, "Plain Cloak", 3, "INVTYPE_CLOAK", 4, 0, {})
+  W.merchant[1].price = 5000
+  BuyMerchantItem(1, 1)
+  W.Fire("CHAT_MSG_LOOT", "You receive item: " .. l2 .. ".")
+  W.Advance(5)
+  H.eq(#H.EventsOfType(ns, "buy"), 1, "gold-only gear without reputation does not post")
+end)

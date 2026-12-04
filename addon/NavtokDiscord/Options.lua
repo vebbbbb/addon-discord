@@ -7,7 +7,8 @@ ns.Options = O
 
 -- post types that can be switched off, in display order (deaths are always on)
 O.KINDS = {
-  { "loot", "Epic loot" }, { "need", "Need roll wins" }, { "equip", "BoE equipped" }, { "buy", "Gear bought (Reals, Honor)" },
+  { "loot", "Epic loot" }, { "need", "Need roll wins" }, { "equip", "BoE equipped" },
+  { "buy", "Gear bought (Reals, Honor, reputation)" }, { "weekly", "Weekly quest vendor item" },
   { "recipe", "Recipes learned" }, { "level", "Level up" }, { "skill", "Profession milestones" },
   { "reputation", "Reputation" }, { "dungeon", "Dungeon / raid clears" }, { "bg", "Battlegrounds" },
   { "rare", "Rare kills" }, { "legacy", "Legacy challenges" },

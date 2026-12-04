@@ -600,3 +600,30 @@ func TestBuySpreeIsOnePost(t *testing.T) {
 		t.Fatalf("description %q\nwant %q", em.Description, want)
 	}
 }
+
+func TestBuyGoldAndReputation(t *testing.T) {
+	em := Build(ev("buy", map[string]string{"itemId": "5", "item": "Stormpike Insignia", "quality": "4", "cost": "0:123450,1792:3000",
+		"gear": "4.0.NECK", "rep": "Stormpike Guard~Revered"}), Options{WowheadBase: "https://x"}).Embeds[0]
+	want := "Epic Neck · 12g 34s 50c · 3,000 Honor Points\nReputation reward: **Stormpike Guard** (Revered)"
+	if em.Description != want {
+		t.Fatalf("description %q\nwant %q", em.Description, want)
+	}
+	if moneyText(10000) != "1g" || moneyText(0) != "0c" || moneyText(1000000) != "100g" || moneyText(50) != "50c" {
+		t.Fatal("moneyText")
+	}
+}
+
+func TestWeeklyPost(t *testing.T) {
+	m := Build(ev("weekly", map[string]string{"itemId": "272001", "item": "Gold Ring", "quality": "2", "value": "1000000",
+		"more": "4x Thorium Bar; 2x Black Lotus"}), Options{WowheadBase: "https://x"})
+	em := m.Embeds[0]
+	if em.Title != "Weekly quest: Gold Ring" || em.URL != "https://x/item=272001" || em.Color != QualityColors[2] {
+		t.Fatalf("%+v", em)
+	}
+	if !strings.HasPrefix(em.Description, "Vendor value **100g**") || !strings.Contains(em.Description, "4x Thorium Bar") {
+		t.Fatalf("description %q", em.Description)
+	}
+	if m.Content != "-# Navtok · weekly" {
+		t.Fatalf("content %q", m.Content)
+	}
+}

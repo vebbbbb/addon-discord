@@ -241,13 +241,33 @@ var currencyNames = map[string][2]string{
 	"1792": {"Honor Point", "Honor Points"},
 }
 
-// costText turns the barcode's "1792:6000,3469:100" into "6,000 Honor Points · 100 Tarnished Undermine Reals".
+// moneyText formats copper as "12g 50s 3c" (zero parts left out).
+func moneyText(copper int) string {
+	var out []string
+	if g := copper / 10000; g > 0 {
+		out = append(out, thousands(g)+"g")
+	}
+	if sv := copper / 100 % 100; sv > 0 {
+		out = append(out, fmt.Sprintf("%ds", sv))
+	}
+	if c := copper % 100; c > 0 || len(out) == 0 {
+		out = append(out, fmt.Sprintf("%dc", c))
+	}
+	return strings.Join(out, " ")
+}
+
+// costText turns the barcode's "0:123400,1792:6000,3469:100" (currency id 0 = money in copper) into
+// "12g 34s · 6,000 Honor Points · 100 Tarnished Undermine Reals".
 func costText(s string) string {
 	var out []string
 	for _, part := range strings.Split(s, ",") {
 		id, amount, ok := strings.Cut(part, ":")
 		n, err := strconv.Atoi(amount)
 		if !ok || err != nil || n <= 0 {
+			continue
+		}
+		if id == "0" {
+			out = append(out, moneyText(n))
 			continue
 		}
 		name := [2]string{"currency", "currency"}
@@ -307,6 +327,9 @@ func buyEmbed(e *event.Event, em *Embed, wowhead string) {
 		em.Description = desc
 		if st := statsLine(e.Get("stats")); st != "" {
 			em.Description += "\n" + st
+		}
+		if faction, standing, ok := strings.Cut(e.Get("rep"), "~"); ok && faction != "" {
+			em.Description += "\nReputation reward: **" + mdEscape(faction) + "** (" + mdEscape(standing) + ")"
 		}
 		if id := e.Get("itemId"); id != "" && id != "0" && wowhead != "" {
 			em.URL = wowhead + "/item=" + id
@@ -429,6 +452,8 @@ func SearchTag(e *event.Event) string {
 		return "boe equip"
 	case e.Type == "buy":
 		return "bought"
+	case e.Type == "weekly":
+		return "weekly"
 	case e.Type == "quest":
 		return "quest " + e.Get("sub")
 	case e.Type == "pvp":
@@ -554,6 +579,17 @@ func Build(e *event.Event, o Options) Message {
 		}
 	case "buy":
 		buyEmbed(e, &em, wowhead)
+	case "weekly":
+		em.Title = "Weekly quest: " + e.Get("item")
+		if v := e.Int("value"); v > 0 {
+			em.Description = "Vendor value **" + moneyText(v) + "**"
+		}
+		if c, ok := QualityColors[e.Int("quality")]; ok {
+			em.Color = c
+		}
+		if id := e.Get("itemId"); id != "" && id != "0" && wowhead != "" {
+			em.URL = wowhead + "/item=" + id
+		}
 	case "equip":
 		item := e.Get("item")
 		em.Title = "Equipped [" + item + "]"
