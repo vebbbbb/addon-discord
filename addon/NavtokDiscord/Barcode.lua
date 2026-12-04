@@ -33,7 +33,7 @@ B.FIELDS = {
   rare       = { "npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group", "more" },
   pvp        = { "sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims", "more" },
   equip      = { "itemId", "quality", "slot", "item", "gear", "stats", "more" },
-  buy        = { "itemId", "quality", "item", "cost", "currencyId", "gear", "stats", "more" },
+  buy        = { "itemId", "quality", "item", "count", "cost", "gear", "stats", "items", "more" },
   recipe     = { "itemId", "quality", "item", "learned", "more" },
   quest      = { "sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest", "more" },
   unlock     = { "sub", "rank", "skill", "extra", "from", "more" },
@@ -45,7 +45,7 @@ B.TRIM_ORDER = {
   death = { "more", "subzone", "killer", "zone" }, dungeon = { "more", "instance", "group", "encounter" },
   bg = { "more", "group", "bg" }, legacy = { "group", "more", "text" }, rare = { "more", "subzone", "group", "zone", "npc" },
   pvp = { "more", "victims", "zone", "group", "extra" },
-  equip = { "more", "stats", "item" }, buy = { "more", "stats", "item" }, recipe = { "more", "learned", "item" },
+  equip = { "more", "stats", "item" }, buy = { "more", "items", "stats", "item" }, recipe = { "more", "learned", "item" },
   quest = { "more", "quest", "extra", "item" },
   unlock = { "more", "extra", "skill" },
 }
@@ -127,10 +127,10 @@ function B.EncodePayload(ev)
   for _, name in ipairs(B.TRIM_ORDER[ev.type] or {}) do
     local over = #s - B.MAX_PAYLOAD
     local i = index[name]
-    if name == "more" or name == "stats" then
+    if name == "more" or name == "stats" or name == "items" then
       -- lists ("a; b; c" / "a,b,c"): drop whole entries from the end rather than cutting one in half
       local v = values[i]
-      local pattern = name == "more" and "^(.*); [^;]*$" or "^(.*),[^,]*$"
+      local pattern = name == "stats" and "^(.*),[^,]*$" or "^(.*); [^;]*$"
       while #v > 0 and #v > #values[i] - over do
         local cut = v:match(pattern)
         v = cut or ""

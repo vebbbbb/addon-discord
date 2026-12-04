@@ -74,7 +74,7 @@ var fields = map[string][]string{
 	"rare":       {"npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group", "more"},
 	"pvp":        {"sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims", "more"},
 	"equip":      {"itemId", "quality", "slot", "item", "gear", "stats", "more"},
-	"buy":        {"itemId", "quality", "item", "cost", "currencyId", "gear", "stats", "more"},
+	"buy":        {"itemId", "quality", "item", "count", "cost", "gear", "stats", "items", "more"},
 	"recipe":     {"itemId", "quality", "item", "learned", "more"},
 	"quest":      {"sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest", "more"},
 	"unlock":     {"sub", "rank", "skill", "extra", "from", "more"},

@@ -565,8 +565,8 @@ func TestGroupPostNamesTheWholeGroup(t *testing.T) {
 }
 
 func TestBuyPost(t *testing.T) {
-	m := Build(ev("buy", map[string]string{"itemId": "228294", "item": "Magician's Cord", "quality": "4", "cost": "100",
-		"currencyId": "3469", "gear": "4.1.WAIST", "stats": "STA12,INT15"}), Options{WowheadBase: "https://x"})
+	m := Build(ev("buy", map[string]string{"itemId": "228294", "item": "Magician's Cord", "quality": "4", "cost": "3469:100",
+		"gear": "4.1.WAIST", "stats": "STA12,INT15"}), Options{WowheadBase: "https://x"})
 	em := m.Embeds[0]
 	if em.Title != "Bought [Magician's Cord]" || em.URL != "https://x/item=228294" || em.Color != QualityColors[4] {
 		t.Fatalf("%+v", em)
@@ -578,8 +578,25 @@ func TestBuyPost(t *testing.T) {
 	if m.Content != "-# Navtok · bought" {
 		t.Fatalf("content %q", m.Content)
 	}
-	one := Build(ev("buy", map[string]string{"item": "X", "quality": "3", "cost": "1", "currencyId": "3469", "gear": "4.0.FINGER"}), Options{})
-	if one.Embeds[0].Description != "Rare Ring · 1 Tarnished Undermine Real" {
-		t.Fatalf("%q", one.Embeds[0].Description)
+	one := Build(ev("buy", map[string]string{"item": "X", "quality": "3", "cost": "3469:1", "gear": "4.0.FINGER"}), Options{}).Embeds[0]
+	if one.Description != "Rare Ring · 1 Tarnished Undermine Real" {
+		t.Fatalf("%q", one.Description)
+	}
+	pvp := Build(ev("buy", map[string]string{"item": "Knight-Lieutenant's Plate Helm", "quality": "3", "cost": "1792:12500", "gear": "4.4.HEAD"}), Options{}).Embeds[0]
+	if pvp.Description != "Rare Plate Head · 12,500 Honor Points" {
+		t.Fatalf("pvp %q", pvp.Description)
+	}
+}
+
+func TestBuySpreeIsOnePost(t *testing.T) {
+	em := Build(ev("buy", map[string]string{"itemId": "1", "item": "Magician's Cord", "quality": "3", "gear": "4.1.WAIST", "count": "5",
+		"cost": "1792:4000,3469:225", "items": "Cloak of Valor~4.0.CLOAK~4; Band of Rank~4.0.FINGER~3"}), Options{}).Embeds[0]
+	if em.Title != "Bought 5 items" || em.Color != QualityColors[4] || em.URL != "" {
+		t.Fatalf("%+v", em)
+	}
+	want := "• **Magician's Cord** · Rare Cloth Waist\n• **Cloak of Valor** · Epic Back\n• **Band of Rank** · Rare Ring\n• +2 more\n" +
+		"Paid 4,000 Honor Points · 225 Tarnished Undermine Reals"
+	if em.Description != want {
+		t.Fatalf("description %q\nwant %q", em.Description, want)
 	}
 }

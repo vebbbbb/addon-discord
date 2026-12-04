@@ -235,20 +235,96 @@ func statsLine(s string) string {
 	return strings.Join(out, " · ")
 }
 
-// currencies a purchase can be paid in (barcode currencyId -> singular, plural)
+// currencies a purchase can be paid in (barcode currency id -> singular, plural)
 var currencyNames = map[string][2]string{
 	"3469": {"Tarnished Undermine Real", "Tarnished Undermine Reals"},
+	"1792": {"Honor Point", "Honor Points"},
 }
 
-func currencyName(id string, amount int) string {
-	n, ok := currencyNames[id]
-	if !ok {
-		return "currency"
+// costText turns the barcode's "1792:6000,3469:100" into "6,000 Honor Points · 100 Tarnished Undermine Reals".
+func costText(s string) string {
+	var out []string
+	for _, part := range strings.Split(s, ",") {
+		id, amount, ok := strings.Cut(part, ":")
+		n, err := strconv.Atoi(amount)
+		if !ok || err != nil || n <= 0 {
+			continue
+		}
+		name := [2]string{"currency", "currency"}
+		if v, known := currencyNames[id]; known {
+			name = v
+		}
+		unit := name[1]
+		if n == 1 {
+			unit = name[0]
+		}
+		out = append(out, thousands(n)+" "+unit)
 	}
-	if amount == 1 {
-		return n[0]
+	return strings.Join(out, " · ")
+}
+
+// buyEmbed: gear bought with a tracked currency. One item: its title, gear type and stats. A shopping
+// spree is one post: every item (the barcode carries as many as fit, "+N more" for the rest) and the
+// total paid.
+func buyEmbed(e *event.Event, em *Embed, wowhead string) {
+	type line struct {
+		name, gear string
+		quality    int
 	}
-	return n[1]
+	lines := []line{{e.Get("item"), e.Get("gear"), e.Int("quality")}}
+	for _, x := range strings.Split(e.Get("items"), "; ") {
+		p := strings.Split(x, "~")
+		if len(p) == 3 {
+			q, _ := strconv.Atoi(p[2])
+			lines = append(lines, line{p[0], p[1], q})
+		}
+	}
+	total := e.Int("count")
+	if total < len(lines) {
+		total = len(lines)
+	}
+	best := 0
+	for _, l := range lines {
+		best = max(best, l.quality)
+	}
+	if c, ok := QualityColors[best]; ok {
+		em.Color = c
+	}
+	describe := func(l line) string {
+		d := gearName(l.gear)
+		if n, ok := qualityNames[l.quality]; ok {
+			d = n + " " + d
+		}
+		return d
+	}
+	cost := costText(e.Get("cost"))
+	if total == 1 {
+		em.Title = "Bought [" + lines[0].name + "]"
+		desc := describe(lines[0])
+		if cost != "" {
+			desc += " · " + cost
+		}
+		em.Description = desc
+		if st := statsLine(e.Get("stats")); st != "" {
+			em.Description += "\n" + st
+		}
+		if id := e.Get("itemId"); id != "" && id != "0" && wowhead != "" {
+			em.URL = wowhead + "/item=" + id
+		}
+		return
+	}
+	em.Title = fmt.Sprintf("Bought %d items", total)
+	var b strings.Builder
+	for _, l := range lines {
+		b.WriteString("• **" + mdEscape(l.name) + "** · " + describe(l) + "\n")
+	}
+	if rest := total - len(lines); rest > 0 {
+		b.WriteString(fmt.Sprintf("• +%d more\n", rest))
+	}
+	if cost != "" {
+		b.WriteString("Paid " + cost)
+	}
+	em.Description = strings.TrimSpace(b.String())
 }
 
 func titleCase(s string) string {
@@ -477,25 +553,7 @@ func Build(e *event.Event, o Options) Message {
 			em.Description = strings.TrimSpace(em.Description + "\n" + strings.Join(milestones, "\n"))
 		}
 	case "buy":
-		item := e.Get("item")
-		em.Title = "Bought [" + item + "]"
-		desc := gearName(e.Get("gear"))
-		if n, ok := qualityNames[e.Int("quality")]; ok {
-			desc = n + " " + desc
-		}
-		if c := e.Int("cost"); c > 0 {
-			desc += fmt.Sprintf(" · %d %s", c, currencyName(e.Get("currencyId"), c))
-		}
-		em.Description = desc
-		if st := statsLine(e.Get("stats")); st != "" {
-			em.Description += "\n" + st
-		}
-		if c, ok := QualityColors[e.Int("quality")]; ok {
-			em.Color = c
-		}
-		if id := e.Get("itemId"); id != "" && id != "0" && wowhead != "" {
-			em.URL = wowhead + "/item=" + id
-		}
+		buyEmbed(e, &em, wowhead)
 	case "equip":
 		item := e.Get("item")
 		em.Title = "Equipped [" + item + "]"

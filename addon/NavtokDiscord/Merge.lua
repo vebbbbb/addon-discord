@@ -61,7 +61,9 @@ function M.Line(it)
   if t == "loot" then
     return (d.roll == "need" and "Won [%s] (Need)" or "Looted [%s]"):format(d.item or "?")
   end
-  if t == "buy" then return ("Bought [%s]"):format(d.item or "?") end
+  if t == "buy" then
+    return (tonumber(d.count) or 1) > 1 and ("Bought %s items"):format(d.count) or ("Bought [%s]"):format(d.item or "?")
+  end
   if t == "equip" then return ("Equipped [%s]"):format(d.item or "?") end
   if t == "recipe" then return ("Learned [%s]"):format(d.item or "?") end
   if t == "dungeon" then return "Defeated " .. tostring(d.encounter or d.instance or "a boss") end
