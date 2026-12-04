@@ -340,3 +340,7 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
       tab strip, the panel border and the sidebar are all gone. NAVTOK hides the panel from
       `EllesmereUI._chatCFD(ChatFrameN).bg`/`.sidebar` and every frame anchored to it. If something
       is still visible, send a screenshot and `/fstack` output of that piece.
+- [ ] Gear bought with Tarnished Undermine Reals (currency 3469, vendor Pix Xizzix): buy a belt or
+      cloak; the post names the item, gear type and cost. `GetMerchantItemCostItem(index, i)` must
+      return a `currency:3469` link for the cost (Blizzard's merchant frame reads it the same way);
+      if the link is an item or nil on Forever, nothing posts.

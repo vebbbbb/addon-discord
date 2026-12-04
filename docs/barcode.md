@@ -92,6 +92,7 @@ posted.
 | `G` | legacy | achievementId, text, group, llvl (legacy level now), lup (levels gained with it) | group, text |
 | `E` | rare | npcId, classification, mobLevel, npc, zone, subzone | subzone, zone, npc |
 | `Q` | equip | itemId, quality, slot, item, gear, stats | item |
+| `Y` | buy | itemId, quality, item, cost, currencyId, gear, stats | item |
 | `P` | recipe | itemId, quality, item, learned | learned, item |
 | `U` | quest | sub (attunement/tier05/epic/dungeon/allowlist), questId, itemId, quality, stage, item, extra, quest | quest, extra, item |
 | `H` | pvp | sub (rank/hk/worldpvp/kill), count, rank, duration, shotSeq, zone, extra, group, victims | victims, zone, group, extra |

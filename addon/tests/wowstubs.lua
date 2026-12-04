@@ -353,6 +353,15 @@ end
 W.bags = {}          -- [bag][slot] = link
 W.equipped = {}      -- [slot] = link
 W.cursor = nil       -- link on the cursor
+-- vendor: W.merchant[index] = { link, costs = { { value, link } ... } }
+W.merchant = {}
+function BuyMerchantItem(index, qty) if W.hooks.BuyMerchantItem then W.hooks.BuyMerchantItem(index, qty) end end
+function GetMerchantItemLink(index) return W.merchant[index] and W.merchant[index].link end
+function GetMerchantItemCostInfo(index) return W.merchant[index] and #(W.merchant[index].costs or {}) or 0 end
+function GetMerchantItemCostItem(index, i)
+  local c = W.merchant[index] and W.merchant[index].costs and W.merchant[index].costs[i]
+  if c then return "Interface\\Icons\\x", c.value, c.link end
+end
 function UseContainerItem(bag, slot) if W.hooks.UseContainerItem then W.hooks.UseContainerItem(bag, slot) end end
 function GetContainerItemLink(bag, slot) return W.bags[bag] and W.bags[bag][slot] end
 W.bound = {}         -- [itemID] = true when the bag copy is soulbound

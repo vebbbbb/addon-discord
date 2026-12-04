@@ -563,3 +563,23 @@ func TestGroupPostNamesTheWholeGroup(t *testing.T) {
 		t.Fatalf("a one-name group keeps the poster header and the Group field: %q %v", solo.Embeds[0].Author.Name, solo.Embeds[0].Fields)
 	}
 }
+
+func TestBuyPost(t *testing.T) {
+	m := Build(ev("buy", map[string]string{"itemId": "228294", "item": "Magician's Cord", "quality": "4", "cost": "100",
+		"currencyId": "3469", "gear": "4.1.WAIST", "stats": "STA12,INT15"}), Options{WowheadBase: "https://x"})
+	em := m.Embeds[0]
+	if em.Title != "Bought [Magician's Cord]" || em.URL != "https://x/item=228294" || em.Color != QualityColors[4] {
+		t.Fatalf("%+v", em)
+	}
+	want := "Epic Cloth Waist · 100 Tarnished Undermine Reals\n**+12** Stamina · **+15** Intellect"
+	if em.Description != want {
+		t.Fatalf("description %q, want %q", em.Description, want)
+	}
+	if m.Content != "-# Navtok · bought" {
+		t.Fatalf("content %q", m.Content)
+	}
+	one := Build(ev("buy", map[string]string{"item": "X", "quality": "3", "cost": "1", "currencyId": "3469", "gear": "4.0.FINGER"}), Options{})
+	if one.Embeds[0].Description != "Rare Ring · 1 Tarnished Undermine Real" {
+		t.Fatalf("%q", one.Embeds[0].Description)
+	}
+}

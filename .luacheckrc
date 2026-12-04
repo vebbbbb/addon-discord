@@ -14,7 +14,7 @@ read_globals = {
   "C_Item", "C_LootHistory", "C_MajorFactions", "C_QuestLog", "C_PvP", "C_Reputation", "C_SkillInfo",
   "C_SpellBook", "C_Timer", "C_TooltipInfo", "ITEM_SPELL_TRIGGER_ONEQUIP", "TooltipUtil", "CreateFrame", "DEFAULT_CHAT_FRAME", "DUNGEON", "Enum",
   "EnumerateFrames", "GetAchievementCategory", "GetAchievementInfo",
-  "GetBattlefieldArenaFaction", "GetBattlefieldInstanceRunTime", "GetBattlefieldScore", "GetBattlefieldStatus",
+  "BuyMerchantItem", "GetBattlefieldArenaFaction", "GetMerchantItemCostInfo", "GetMerchantItemCostItem", "GetMerchantItemLink", "GetBattlefieldInstanceRunTime", "GetBattlefieldScore", "GetBattlefieldStatus",
   "GetBattlefieldWinner", "GetBuildInfo", "GetCVar", "GetCategoryInfo", "GetContainerItemInfo",
   "GetContainerItemLink", "GetContainerNumSlots", "GetCursorInfo", "GetFactionInfo",
   "GetInstanceInfo", "GetText", "UnitSex", "GetInventoryItemLink", "GetItemInfo", "GetItemInfoInstant", "GetItemStats",

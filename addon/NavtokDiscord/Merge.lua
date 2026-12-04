@@ -27,6 +27,7 @@ function M.Rank(t, d)
   if t == "unlock" and d.sub == "legacy" then return 5 end
   if t == "unlock" then return 55 end
   if t == "loot" then return 50 end
+  if t == "buy" then return 49 end
   if t == "equip" then return 48 end
   if t == "recipe" then return 46 end
   if t == "level" then return 40 end
@@ -60,6 +61,7 @@ function M.Line(it)
   if t == "loot" then
     return (d.roll == "need" and "Won [%s] (Need)" or "Looted [%s]"):format(d.item or "?")
   end
+  if t == "buy" then return ("Bought [%s]"):format(d.item or "?") end
   if t == "equip" then return ("Equipped [%s]"):format(d.item or "?") end
   if t == "recipe" then return ("Learned [%s]"):format(d.item or "?") end
   if t == "dungeon" then return "Defeated " .. tostring(d.encounter or d.instance or "a boss") end

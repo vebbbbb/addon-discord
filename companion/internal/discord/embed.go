@@ -235,6 +235,22 @@ func statsLine(s string) string {
 	return strings.Join(out, " · ")
 }
 
+// currencies a purchase can be paid in (barcode currencyId -> singular, plural)
+var currencyNames = map[string][2]string{
+	"3469": {"Tarnished Undermine Real", "Tarnished Undermine Reals"},
+}
+
+func currencyName(id string, amount int) string {
+	n, ok := currencyNames[id]
+	if !ok {
+		return "currency"
+	}
+	if amount == 1 {
+		return n[0]
+	}
+	return n[1]
+}
+
 func titleCase(s string) string {
 	if s == "" {
 		return s
@@ -335,6 +351,8 @@ func SearchTag(e *event.Event) string {
 		return "won roll"
 	case e.Type == "equip":
 		return "boe equip"
+	case e.Type == "buy":
+		return "bought"
 	case e.Type == "quest":
 		return "quest " + e.Get("sub")
 	case e.Type == "pvp":
@@ -457,6 +475,26 @@ func Build(e *event.Event, o Options) Message {
 		}
 		if len(milestones) > 0 {
 			em.Description = strings.TrimSpace(em.Description + "\n" + strings.Join(milestones, "\n"))
+		}
+	case "buy":
+		item := e.Get("item")
+		em.Title = "Bought [" + item + "]"
+		desc := gearName(e.Get("gear"))
+		if n, ok := qualityNames[e.Int("quality")]; ok {
+			desc = n + " " + desc
+		}
+		if c := e.Int("cost"); c > 0 {
+			desc += fmt.Sprintf(" · %d %s", c, currencyName(e.Get("currencyId"), c))
+		}
+		em.Description = desc
+		if st := statsLine(e.Get("stats")); st != "" {
+			em.Description += "\n" + st
+		}
+		if c, ok := QualityColors[e.Int("quality")]; ok {
+			em.Color = c
+		}
+		if id := e.Get("itemId"); id != "" && id != "0" && wowhead != "" {
+			em.URL = wowhead + "/item=" + id
 		}
 	case "equip":
 		item := e.Get("item")

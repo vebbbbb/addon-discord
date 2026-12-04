@@ -33,6 +33,7 @@ Notifiers\Battleground.lua
 Notifiers\Legacy.lua
 Notifiers\Rare.lua
 Notifiers\Equip.lua
+Notifiers\Purchase.lua
 Notifiers\Recipe.lua
 Notifiers\Quest.lua
 Notifiers\Unlock.lua
