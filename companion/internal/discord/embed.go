@@ -448,6 +448,8 @@ func SearchTag(e *event.Event) string {
 		return "death pvp"
 	case e.Type == "loot" && e.Get("roll") == "need":
 		return "won roll"
+	case e.Type == "loot" && e.Get("roll") == "master":
+		return "master loot"
 	case e.Type == "equip":
 		return "boe equip"
 	case e.Type == "buy":
@@ -502,6 +504,9 @@ func Build(e *event.Event, o Options) Message {
 			} else {
 				em.Title += " (Need)"
 			}
+		}
+		if e.Get("roll") == "master" {
+			em.Title = "Received [" + item + "] (Master Loot)"
 		}
 		if c := e.Int("count"); c > 1 {
 			em.Title += fmt.Sprintf(" x%d", c)

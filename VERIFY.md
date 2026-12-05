@@ -354,3 +354,6 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
 - [ ] Weekly quest (Dire Maul, Pix Xizzix): open the Undermine Satchel (item 271994): one post with the
       Gold Nugget / Huge Quartz Gem / Silver Necklace / Gold Ring and its vendor value, the other loot
       as bullets. The satchel loot must arrive as "You receive loot" lines.
+- [ ] Master loot: an item the master looter hands to you ("You receive loot: [blue item]") posts as
+      "Received [X] (Master Loot)"; `C_PartyInfo.GetLootMethod()` returns `Enum.LootMethod.Masterlooter`
+      (2) in such a group. Only the receiving player's NAVTOK posts (the loot line is yours only).

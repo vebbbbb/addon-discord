@@ -362,6 +362,11 @@ W.cursor = nil       -- link on the cursor
 W.merchant = {}
 function BuyMerchantItem(index, qty) if W.hooks.BuyMerchantItem then W.hooks.BuyMerchantItem(index, qty) end end
 -- merchant tooltip: W.merchant[index].tooltip = list of lines; price in copper
+-- group loot method: W.lootMethod = 2 is Master Looter (Enum.LootMethod.Masterlooter)
+W.lootMethod = 0
+Enum = Enum or {}
+Enum.LootMethod = { Freeforall = 0, Masterlooter = 2 }
+C_PartyInfo = { GetLootMethod = function() return W.lootMethod end }
 C_MerchantFrame = { GetItemInfo = function(index)
   local m = W.merchant[index]
   return m and { name = "x", price = m.price or 0, hasExtendedCost = m.costs and #m.costs > 0 or false } or nil

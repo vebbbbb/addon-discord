@@ -627,3 +627,12 @@ func TestWeeklyPost(t *testing.T) {
 		t.Fatalf("content %q", m.Content)
 	}
 }
+
+func TestMasterLootPost(t *testing.T) {
+	m := Build(ev("loot", map[string]string{"itemId": "4100", "item": "Faith Healer's Boots", "quality": "3", "roll": "master",
+		"gear": "4.1.FEET"}), Options{})
+	if m.Embeds[0].Title != "Received [Faith Healer's Boots] (Master Loot)" || m.Embeds[0].Description != "Rare Cloth Feet" ||
+		m.Content != "-# Navtok · master loot" {
+		t.Fatalf("%q / %q / %q", m.Embeds[0].Title, m.Embeds[0].Description, m.Content)
+	}
+}

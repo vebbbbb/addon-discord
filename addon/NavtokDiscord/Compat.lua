@@ -148,6 +148,21 @@ function A.MerchantRep(index)
   end
 end
 
+-- true while the group's loot method is Master Looter (Blizzard's loot history code compares
+-- C_PartyInfo.GetLootMethod() with Enum.LootMethod.Masterlooter the same way)
+function A.IsMasterLoot()
+  if C_PartyInfo and C_PartyInfo.GetLootMethod then
+    local ok, m = pcall(C_PartyInfo.GetLootMethod)
+    local master = Enum and Enum.LootMethod and Enum.LootMethod.Masterlooter
+    return ok and master ~= nil and m == master
+  end
+  if GetLootMethod then
+    local ok, m = pcall(GetLootMethod)
+    return ok and m == "master"
+  end
+  return false
+end
+
 function A.IsEquippable(item)
   if IsEquippableItem then return IsEquippableItem(item) end
   if C_Item and C_Item.IsEquippableItem then return C_Item.IsEquippableItem(item) end

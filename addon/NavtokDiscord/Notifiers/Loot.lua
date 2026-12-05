@@ -224,11 +224,25 @@ local function minQuality()
   return tonumber((ns.settings or ns.DEFAULTS).lootMinQuality) or 4
 end
 
-function N:Post(link, count, quality, name)
+-- Should a "You receive loot" item be posted? Epic and better always. While the group uses Master Loot,
+-- an item the master looter hands out counts like a won roll: blue and better, minus what
+-- Data/NeedIgnore.lua lists (runes, gems, lockboxes ...), recipes always. Returns post, roll ("master"
+-- for an item that came through Master Loot).
+function N:Decide(link, quality, name)
+  local master = ns.API.IsMasterLoot()
+  if (quality or 0) >= minQuality() then return true, master and "master" or nil end
+  if master and (quality or 0) >= 1 then
+    local post = N.NeedDecision(link, itemIdOf(link), name or link:match("%[(.-)%]"), quality)
+    if post then return true, "master" end
+  end
+  return false
+end
+
+function N:Post(link, count, quality, name, roll)
   local itemId = itemIdOf(link)
   name = name or link:match("%[(.-)%]") or ("item " .. tostring(itemId))
-  if ns.Emit("loot", { itemId = itemId, quality = quality, count = count, item = name, gear = N.GearText(link),
-    stats = ns.API.StatsText(link) }) then
+  if ns.Emit("loot", { itemId = itemId, quality = quality, count = count, item = name, roll = roll,
+    gear = N.GearText(link), stats = ns.API.StatsText(link) }) then
     N.Remember(itemId)
   end
 end
@@ -246,7 +260,8 @@ function N:Handle(link, count)
     ns.After(self.RESOLVE_TIMEOUT, function() self:Timeout(itemId) end)
     return
   end
-  if quality >= minQuality() then self:Post(link, count, quality, name) end
+  local post, roll = self:Decide(link, quality, name)
+  if post then self:Post(link, count, quality, name, roll) end
 end
 
 function N:OnItemInfo(itemId, success)
@@ -255,14 +270,20 @@ function N:OnItemInfo(itemId, success)
   local name, _, quality = ns.API.ItemInfo(p.link)
   if quality == nil and success ~= false then return end -- still not there, wait for timeout
   self.pending[itemId] = nil
-  if quality and quality >= minQuality() then self:Post(p.link, p.count, quality, name) end
+  if quality then
+    local post, roll = self:Decide(p.link, quality, name)
+    if post then self:Post(p.link, p.count, quality, name, roll) end
+  end
   if quality == nil then self:Fallback(itemId, p) end
 end
 
 function N:Fallback(_itemId, p)
   local color = p.link:match("|c%x%x(%x%x%x%x%x%x)")
   local quality = color and COLOR_QUALITY[color:lower()]
-  if quality and quality >= minQuality() then self:Post(p.link, p.count, quality) end
+  if quality then
+    local post, roll = self:Decide(p.link, quality)
+    if post then self:Post(p.link, p.count, quality, nil, roll) end
+  end
 end
 
 function N:Timeout(itemId)
@@ -271,7 +292,8 @@ function N:Timeout(itemId)
   self.pending[itemId] = nil
   local name, _, quality = ns.API.ItemInfo(p.link)
   if quality then
-    if quality >= minQuality() then self:Post(p.link, p.count, quality, name) end
+    local post, roll = self:Decide(p.link, quality, name)
+    if post then self:Post(p.link, p.count, quality, name, roll) end
   else
     self:Fallback(itemId, p)
   end

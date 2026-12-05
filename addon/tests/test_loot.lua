@@ -332,3 +332,25 @@ H.test("loot: an epic received by trade posts, but only right after a completed 
   W.Fire("CHAT_MSG_LOOT", "You receive item: " .. EPIC .. ".") -- long after the trade
   H.eq(#H.EventsOfType(ns, "loot"), 1, "trade window over")
 end)
+
+H.test("loot: items handed out by the Master Looter post from blue up; epics always; ignored items never", function()
+  local ns = H.Boot()
+  local boots = "|cff0070dd|Hitem:4100::::::::60:::::|h[Faith Healer's Boots]|h|r"
+  local rune = "|cff0070dd|Hitem:4101::::::::60:::::|h[Demonic Rune]|h|r"
+  local green = "|cff1eff00|Hitem:4102::::::::60:::::|h[Green Belt]|h|r"
+  W.items[4100] = { name = "Faith Healer's Boots", quality = 3, equipLoc = "INVTYPE_FEET" }
+  W.items[4101] = { name = "Demonic Rune", quality = 3 }
+  W.items[4102] = { name = "Green Belt", quality = 2 }
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. boots .. ".") -- group loot / free for all: blue is not posted
+  H.eq(#H.EventsOfType(ns, "loot"), 0, "blue without master loot")
+  W.lootMethod = 2 -- Master Looter
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. boots .. ".")
+  local ev = H.EventsOfType(ns, "loot")
+  H.eq(#ev, 1)
+  H.contains(ev[1].raw, '"roll":"master"')
+  H.contains(ev[1].raw, '"item":"Faith Healer\'s Boots"')
+  H.Gap()
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. rune .. ".") -- on Data/NeedIgnore.lua
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. green .. ".") -- green: below blue
+  H.eq(#H.EventsOfType(ns, "loot"), 1, "runes and greens are not posted")
+end)
