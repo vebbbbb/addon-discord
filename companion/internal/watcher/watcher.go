@@ -50,11 +50,16 @@ type Watcher struct {
 	accWatched map[string]bool
 	dirMod     map[string]time.Time
 	ticks      int
+	sem        chan struct{} // limits how many screenshots are decoded at the same time
 }
 
 // FullRescanEvery: every Nth folder check lists the folder even if its modification time did
 // not change (the cheap checks in between only stat the folder).
 const FullRescanEvery = 20
+
+// MaxConcurrent screenshots are decoded at once: a decoded 4K image is about 20 MB, and a folder that
+// receives a hundred files at once (a restore, a backlog) must not decode them all in parallel.
+const MaxConcurrent = 2
 
 // RescanEvery is the default safety-net interval: the Screenshots folders are also listed this
 // often, in case a file notification was missed.
@@ -74,7 +79,7 @@ func New(cfg Config) (*Watcher, error) {
 		return nil, err
 	}
 	w := &Watcher{cfg: cfg, fs: fw, seen: map[string]bool{}, svTimers: map[string]*time.Timer{},
-		accWatched: map[string]bool{}, dirMod: map[string]time.Time{}}
+		accWatched: map[string]bool{}, dirMod: map[string]time.Time{}, sem: make(chan struct{}, MaxConcurrent)}
 	for _, d := range cfg.ScreenshotDirs {
 		_ = os.MkdirAll(d, 0o755)
 		if err := fw.Add(d); err != nil {
@@ -344,6 +349,12 @@ func (w *Watcher) screenshot(ctx context.Context, path string) {
 			if w.cfg.OnError != nil && ctx.Err() == nil {
 				w.cfg.OnError(errors.New(filepath.Base(path) + ": " + err.Error()))
 			}
+			return
+		}
+		select {
+		case w.sem <- struct{}{}:
+			defer func() { <-w.sem }()
+		case <-ctx.Done():
 			return
 		}
 		w.cfg.OnScreenshot(path)

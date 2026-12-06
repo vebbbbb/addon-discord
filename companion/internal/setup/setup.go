@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/vebbbbb/addon-discord/companion/internal/config"
@@ -115,10 +114,4 @@ func Webhook(ctx context.Context, cfg *config.Config, ui UI, validate Validator,
 		cfg.WebhookURL = in
 		return nil
 	}
-}
-
-// Exists reports whether a path exists (helper for main).
-func Exists(p string) bool {
-	_, err := os.Stat(p)
-	return err == nil
 }

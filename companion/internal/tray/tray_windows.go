@@ -63,8 +63,8 @@ func lastLabel(s string) string {
 	if s == "" {
 		return "Last post: none yet"
 	}
-	if len(s) > 60 {
-		s = s[:57] + "..."
+	if r := []rune(s); len(r) > 60 {
+		s = string(r[:57]) + "..." // cut on a character, not in the middle of a UTF-8 sequence
 	}
 	return "Last post: " + s
 }

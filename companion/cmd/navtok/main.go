@@ -103,8 +103,13 @@ func main() {
 		logx.Init(lw)
 		defer lw.Close()
 	}
-	// a crash (panic) is written to navtok.log too, so it never disappears silently
-	if cf, err := os.OpenFile(filepath.Join(dir, "navtok.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
+	// a crash (panic) never disappears silently: it goes to navtok.crash. A SEPARATE file, because a second
+	// open handle on navtok.log would stop its rotation (on Windows a file that is open twice cannot be renamed).
+	crashPath := filepath.Join(dir, "navtok.crash")
+	if st, err := os.Stat(crashPath); err == nil && st.Size() > 0 {
+		logx.Printf("an earlier run crashed: see %s (%d bytes)", crashPath, st.Size())
+	}
+	if cf, err := os.OpenFile(crashPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
 		_ = debug.SetCrashOutput(cf, debug.CrashOptions{})
 	}
 	logx.Printf("NAVTOK %s starting (data %s)", version, dir)
@@ -138,7 +143,9 @@ func main() {
 
 	cfg, exists, err := config.Load(dir)
 	if err != nil {
-		logx.Printf("config.json unreadable (%v), using defaults", err)
+		// never overwrite what the user wrote (a trailing comma after a hand edit): keep it as config.json.bad
+		logx.Printf("config.json unreadable (%v), using defaults; the file is kept as config.json.bad", err)
+		_ = os.Rename(filepath.Join(dir, "config.json"), filepath.Join(dir, "config.json.bad"))
 	}
 	firstRun := !exists || *forceSet
 	if firstRun && !platform.Interactive() && !*dryRun && cfg.WebhookURL == "" {

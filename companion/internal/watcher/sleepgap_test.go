@@ -17,3 +17,9 @@ func TestSleepGap(t *testing.T) {
 		t.Fatalf("sleep not reported: %v", g)
 	}
 }
+
+func TestMaxConcurrentScreenshotsIsSmall(t *testing.T) {
+	if MaxConcurrent < 1 || MaxConcurrent > 4 {
+		t.Fatalf("MaxConcurrent %d: a decoded 4K image is ~20 MB", MaxConcurrent)
+	}
+}

@@ -33,8 +33,9 @@ func (t *Table) Sub(k string) *Table {
 }
 
 // ParseFile parses a SavedVariables file into its global assignments.
-// MaxFileBytes: NAVTOK's own SavedVariables are well under 1 MB (300 events per character).
-var MaxFileBytes int64 = 32 << 20
+// MaxFileBytes: NAVTOK's own SavedVariables are well under 3 MB (300 events per character); the parser
+// allocates a table per "{}", so a huge file must be refused rather than parsed.
+var MaxFileBytes int64 = 8 << 20
 
 func ParseFile(path string) (map[string]any, error) {
 	st, err := os.Stat(path)

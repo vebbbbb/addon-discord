@@ -70,9 +70,15 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	default:
 		if err := json.Unmarshal(b, &s.f); err != nil {
-			// a corrupt state must not stop the program; start fresh but keep a copy
+			// a corrupt (or, after a power cut, empty) state must not stop the program: keep a copy of it
+			// and continue from the previous version when there is one (installed_at, posted, pending)
 			_ = os.Rename(s.path, s.path+".corrupt")
 			s.f = file{}
+			if bak, err := os.ReadFile(s.path + ".bak"); err == nil {
+				if err := json.Unmarshal(bak, &s.f); err != nil {
+					s.f = file{}
+				}
+			}
 		}
 	}
 	if s.f.Posted == nil {

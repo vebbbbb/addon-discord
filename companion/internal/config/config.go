@@ -140,11 +140,28 @@ func Save(dir string, cfg Config) error {
 	return WriteFileAtomic(filepath.Join(dir, "config.json"), append(b, '\n'))
 }
 
-// WriteFileAtomic writes via a temp file + rename so readers never see half a file.
+// WriteFileAtomic writes via a temp file + rename so readers never see half a file. The temp file is
+// flushed to disk before the rename (without it a power cut can leave an empty file after the rename)
+// and the previous version is kept as <path>.bak.
 func WriteFileAtomic(path string, data []byte) error {
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
 		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if old, err := os.ReadFile(path); err == nil && len(old) > 0 {
+		_ = os.WriteFile(path+".bak", old, 0o600)
 	}
 	return os.Rename(tmp, path)
 }

@@ -79,3 +79,33 @@ func TestCorruptStateRecovers(t *testing.T) {
 		t.Fatal("corrupt copy missing")
 	}
 }
+
+func TestOpenFallsBackToTheBackupOfAnEmptyState(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	installed := s.InstalledAt()
+	// a second write makes the first version the backup
+	for _, id := range []string{"1.1", "1.2"} {
+		e := &event.Event{Type: "loot", ID: id, Char: "Veb", TS: 100, Data: map[string]string{}}
+		if err := s.MarkPosted(e, "x"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// a power cut leaves an empty state.json
+	if err := os.WriteFile(filepath.Join(dir, "state.json"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s2.InstalledAt() != installed {
+		t.Fatalf("installed_at %d, want the old %d (a reset would skip every older event)", s2.InstalledAt(), installed)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "state.json.corrupt")); err != nil {
+		t.Fatal("the broken file is kept")
+	}
+}
