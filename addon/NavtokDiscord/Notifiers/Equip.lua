@@ -68,7 +68,12 @@ function N:Init()
   ns.On("PLAYER_EQUIPMENT_CHANGED", function(_, slot) N:OnEquipmentChanged(tonumber(slot)) end)
   -- bag scan after bag changes (the equipped item leaves the bags AFTER PLAYER_EQUIPMENT_CHANGED
   -- was handled, so the list still knew it)
-  ns.On("BAG_UPDATE_DELAYED", function() N:ScanBags() end)
+  -- one scan shortly after a burst of bag changes (looting a pull fires it many times)
+  ns.On("BAG_UPDATE_DELAYED", function()
+    if N.scanQueued then return end
+    N.scanQueued = true
+    ns.After(1, function() N.scanQueued = false N:ScanBags() end)
+  end)
   ns.On("PLAYER_ENTERING_WORLD", function() N:ScanBags() end)
   self:ScanBags()
 end

@@ -243,3 +243,17 @@ Results here:
 
 - govulncheck in CI: 17 findings with Go 1.26.0 (see the top of this file); "No vulnerabilities
   found" with the newest Go 1.26 patch release.
+
+### Performance in busy dungeons (found after "fps drops in Scholomance")
+
+* UPDATE_FACTION: every kill that gives reputation (Argent Dawn in Scholomance and Stratholme) fired a full
+  scan of the faction list (a table per faction) - several times a second in a pull. Now at most one scan
+  every 2 s (`N.SCAN_DELAY`).
+* UNIT_HEALTH / UNIT_FLAGS reached the addon for every unit (nameplates, party, pets). Now registered with
+  `RegisterUnitEvent` for target and mouseover only (`ns.OnUnit`); rares killed on a nameplate are caught by
+  their experience message.
+* The frame scan that finds chat addon windows walked every frame of the UI (a closure per frame) once a
+  minute: now once every 10 minutes and without the closure.
+* BAG_UPDATE_DELAYED (every loot) and SKILL_LINES_CHANGED (every skill-up) scans are debounced (1 s).
+* The companion runs at below-normal priority, so decoding a screenshot never competes with the game.
+* `/navtok perf`: the client's own add-on profiler numbers for NAVTOK plus the busiest events.

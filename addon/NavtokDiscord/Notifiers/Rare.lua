@@ -106,9 +106,10 @@ function N:Init()
       N:Check(unit)
     end
   end
-  ns.On("UNIT_HEALTH", onUnit)
-  ns.On("UNIT_HEALTH_FREQUENT", onUnit)
-  ns.On("UNIT_FLAGS", onUnit)
+  -- health and flag changes of the TARGET and MOUSEOVER only: a rare killed while it is just on a nameplate
+  -- is caught by its "dies, you gain experience" message (it was seen when its nameplate appeared)
+  ns.OnUnit("UNIT_HEALTH", onUnit, "target", "mouseover")
+  ns.OnUnit("UNIT_FLAGS", onUnit, "target", "mouseover")
   ns.On("NAME_PLATE_UNIT_ADDED", onUnit)
   ns.On("NAME_PLATE_UNIT_REMOVED", onUnit)
   ns.On("CHAT_MSG_COMBAT_XP_GAIN", function(_, msg) N:OnXP(msg or "") end)

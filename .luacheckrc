@@ -10,11 +10,11 @@ globals = {
 read_globals = {
   -- Blizzard tables: add keys to them, never assign the global itself (taints Blizzard code)
   "UISpecialFrames",
-  "Ambiguate", "CLOSE", "COMBATLOG_HONORGAIN", "C_ChatInfo", "C_Container", "C_DeathRecap",
+  "Ambiguate", "CLOSE", "COMBATLOG_HONORGAIN", "C_AddOnProfiler", "C_ChatInfo", "C_Container", "C_DeathRecap",
   "C_Item", "C_LootHistory", "C_MajorFactions", "C_MerchantFrame", "C_PartyInfo", "C_QuestLog", "C_PvP", "C_Reputation", "C_SkillInfo",
   "C_SpellBook", "C_Timer", "C_TooltipInfo", "ITEM_REQ_REPUTATION", "ITEM_SPELL_TRIGGER_ONEQUIP", "TooltipUtil", "CreateFrame", "DEFAULT_CHAT_FRAME", "DUNGEON", "Enum",
   "EnumerateFrames", "GetAchievementCategory", "GetAchievementInfo",
-  "BuyMerchantItem", "GetBattlefieldArenaFaction", "GetLootMethod", "GetMerchantItemCostInfo", "GetMerchantItemInfo", "GetMerchantItemCostItem", "GetMerchantItemLink", "GetBattlefieldInstanceRunTime", "GetBattlefieldScore", "GetBattlefieldStatus",
+  "BuyMerchantItem", "debugprofilestop", "GetBattlefieldArenaFaction", "GetLootMethod", "GetMerchantItemCostInfo", "GetMerchantItemInfo", "GetMerchantItemCostItem", "GetMerchantItemLink", "GetBattlefieldInstanceRunTime", "GetBattlefieldScore", "GetBattlefieldStatus",
   "GetBattlefieldWinner", "GetBuildInfo", "GetCVar", "GetCategoryInfo", "GetContainerItemInfo",
   "GetContainerItemLink", "GetContainerNumSlots", "GetCursorInfo", "GetFactionInfo",
   "GetInstanceInfo", "GetText", "UnitSex", "GetInventoryItemLink", "GetItemInfo", "GetItemInfoInstant", "GetItemStats",

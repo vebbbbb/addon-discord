@@ -124,6 +124,7 @@ H.test("equip: BoE detected without the bind popup (unbound in bags -> equipped)
   W.bags[0] = { [1] = cord, [2] = bound }
   W.bound[13952] = true
   W.Fire("BAG_UPDATE_DELAYED")
+  W.Advance(1.1) -- the bag scan waits a second for a burst of changes to end
   -- equip the soulbound belt: no post
   W.equipped[6] = bound
   W.Fire("PLAYER_EQUIPMENT_CHANGED", 6, true)
@@ -133,6 +134,7 @@ H.test("equip: BoE detected without the bind popup (unbound in bags -> equipped)
   W.Fire("PLAYER_EQUIPMENT_CHANGED", 6, true)
   W.bags[0][1] = bound -- swap: the old belt goes to the bags
   W.Fire("BAG_UPDATE_DELAYED")
+  W.Advance(1.1) -- the bag scan waits a second for a burst of changes to end
   local ev = H.EventsOfType(ns, "equip")
   H.eq(#ev, 1)
   H.contains(ev[1].raw, '"item":"Cord of Elements"')
@@ -140,6 +142,7 @@ H.test("equip: BoE detected without the bind popup (unbound in bags -> equipped)
   W.bound[13951] = true
   W.bags[0][1] = cord
   W.Fire("BAG_UPDATE_DELAYED")
+  W.Advance(1.1) -- the bag scan waits a second for a burst of changes to end
   W.equipped[6] = cord
   W.Fire("PLAYER_EQUIPMENT_CHANGED", 6, true)
   H.eq(#H.EventsOfType(ns, "equip"), 1)
@@ -155,4 +158,16 @@ H.test("equip: the BoE post carries the gear type", function()
   W.equipped[1] = helm
   W.Fire("PLAYER_EQUIPMENT_CHANGED", 1, true)
   H.contains(H.EventsOfType(ns, "equip")[1].raw, '"gear":"4.4.HEAD"')
+end)
+
+H.test("equip: a burst of bag updates is one bag scan", function()
+  local ns = H.Boot()
+  local N = ns.notifiers.equip
+  local scans = 0
+  local scan = N.ScanBags
+  N.ScanBags = function(self) scans = scans + 1 scan(self) end
+  for _ = 1, 30 do W.Fire("BAG_UPDATE_DELAYED") end
+  H.eq(scans, 0, "not scanned while the burst goes on")
+  W.Advance(1.1)
+  H.eq(scans, 1, "one scan after it")
 end)

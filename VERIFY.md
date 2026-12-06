@@ -357,3 +357,7 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
 - [ ] Master loot: an item the master looter hands to you ("You receive loot: [blue item]") posts as
       "Received [X] (Master Loot)"; `C_PartyInfo.GetLootMethod()` returns `Enum.LootMethod.Masterlooter`
       (2) in such a group. Only the receiving player's NAVTOK posts (the loot line is yours only).
+- [ ] Performance (Scholomance): `/navtok perf` after a dungeon shows NAVTOK's CPU per frame (the client's
+      add-on profiler: recent / session / peak and the frames over 1, 5 and 10 ms) and the events that reach it
+      most. Healthy: recent average well under 0.5 ms, UNIT_HEALTH only from target/mouseover, UPDATE_FACTION
+      scans at most every 2 s. Send the output if the frame rate still drops.

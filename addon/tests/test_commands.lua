@@ -42,3 +42,26 @@ H.test("commands: never assigns Blizzard's SlashCmdList global (that taints ever
     H.ok(not src:find("\nUISpecialFrames%s*=[^=]"), file .. " assigns the UISpecialFrames global")
   end
 end)
+
+H.test("commands: /navtok perf shows the profiler numbers and the busiest events", function()
+  local ns = H.Boot({ setup = function(w) w.profiler = { [1] = 0.42, [4] = 9.5 } end })
+  for _ = 1, 5 do W.Fire("PLAYER_TARGET_CHANGED") end
+  W.chat = {}
+  SlashCmdList["NAVTOK"]("perf")
+  local out = table.concat(W.chat, "\n")
+  H.contains(out, "recent 0.42 ms")
+  H.contains(out, "peak 9.5 ms")
+  H.contains(out, "PLAYER_TARGET_CHANGED")
+end)
+
+H.test("screenshot: the frame scan is kept for ten minutes", function()
+  local ns = H.Boot()
+  ns.EmitNow("loot", { itemId = 1 })
+  W.Frame(); W.Frame(); W.Frame()
+  local scans = ns.Screenshot.scans
+  H.ok(scans >= 1, "scanned once")
+  W.Advance(300)
+  ns.EmitNow("loot", { itemId = 2 })
+  W.Frame(); W.Frame(); W.Frame()
+  H.eq(ns.Screenshot.scans, scans, "still the same scan after 5 minutes")
+end)

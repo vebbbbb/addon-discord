@@ -56,6 +56,9 @@ func SetAutoStart(on bool) error {
 
 var lockFile *os.File
 
+// LowPriority: see the Windows version (nice 10 here).
+func LowPriority() { _ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, 10) }
+
 // SingleInstance takes an exclusive lock on <data dir>/navtok.lock; false if another NAVTOK
 // holds it. wait > 0 keeps trying that long (after a restart).
 func SingleInstance(wait time.Duration) bool {

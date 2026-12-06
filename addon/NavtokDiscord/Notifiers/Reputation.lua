@@ -11,6 +11,7 @@ local N = ns.NewNotifier("reputation")
 
 N.MIN_POST_STANDING = 5 -- 5 Friendly, 6 Honored, 7 Revered, 8 Exalted
 N.GRACE = 30            -- seconds after login / a loading screen in which scans only seed
+N.SCAN_DELAY = 2      -- seconds between faction list scans while UPDATE_FACTION keeps coming
 N.MSG_WINDOW = 10       -- a "reputation increased" message this recent makes a rise real
 
 function N:Real()
@@ -41,7 +42,14 @@ function N:Init()
   self:Scan(true) -- the login scan only seeds the cache
   ns.On("PLAYER_ENTERING_WORLD", function() N.loadedAt = GetTime() end)
   ns.On("CHAT_MSG_COMBAT_FACTION_CHANGE", function() N.lastMsg = GetTime() end)
-  ns.On("UPDATE_FACTION", function() N:Scan() end)
+  -- UPDATE_FACTION fires for every kill that gives reputation (Argent Dawn in Scholomance / Stratholme: several
+  -- times a second in a pull) and a scan walks the whole faction list, creating a table per faction: at most
+  -- one scan every N.SCAN_DELAY seconds
+  ns.On("UPDATE_FACTION", function()
+    if N.scanQueued then return end
+    N.scanQueued = true
+    ns.After(N.SCAN_DELAY, function() N.scanQueued = false N:Scan() end)
+  end)
 end
 
 function N:Test()

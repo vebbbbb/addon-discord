@@ -32,7 +32,31 @@ function C.Status()
   end
   for _, line in ipairs(ns.Options.Summary()) do ns.Print(line) end
   ns.Print("commands: settings | on|off <type> | set <name> <value> | test <type> | position <tl|tr|bl|br> | "
-    .. "chat on|off | done | debug | probe | errors")
+    .. "chat on|off | done | debug | probe | errors | perf")
+end
+
+-- /navtok perf: what NAVTOK costs (the client's own add-on profiler) and which events reach it most
+function C.Perf()
+  local P = C_AddOnProfiler
+  local M = Enum and Enum.AddOnProfilerMetric
+  if P and P.GetAddOnMetric and M then
+    local function m(metric) local ok, v = pcall(P.GetAddOnMetric, "NavtokDiscord", metric) return ok and tonumber(v) or 0 end
+    ns.Print(("CPU per frame: recent %.2f ms, session %.2f ms, peak %.1f ms; frames over 1/5/10 ms: %d / %d / %d"):format(
+      m(M.RecentAverageTime), m(M.SessionAverageTime), m(M.PeakTime), m(M.CountTimeOver1Ms), m(M.CountTimeOver5Ms),
+      m(M.CountTimeOver10Ms)))
+  else
+    ns.Print("the client has no add-on profiler")
+  end
+  local list = {}
+  for ev, n in pairs(ns.eventCount) do list[#list + 1] = { ev, n } end
+  table.sort(list, function(a, b) return a[2] > b[2] end)
+  local mins = math.max(1, (GetTime() - (ns.loginTime or 0)) / 60)
+  for i = 1, math.min(6, #list) do
+    ns.Print(("  %-32s %8d  (%.1f per second)"):format(list[i][1], list[i][2], list[i][2] / (mins * 60)))
+  end
+  local sc = ns.Screenshot
+  ns.Print(("screenshots %d (failed %d, retried %d, dropped %d), frame scans %d%s"):format(sc.shots, sc.failed,
+    sc.retried, sc.dropped, sc.scans, sc.lastScanMs and (", last " .. ("%.0f ms"):format(sc.lastScanMs)) or ""))
 end
 
 function C.Test(etype)
@@ -88,6 +112,8 @@ function C.Handle(msg)
   elseif cmd == "set" then
     local name, value = rest:match("^(%S+)%s*(.-)$")
     ns.Print(ns.Options.Set(name, value))
+  elseif cmd == "perf" then
+    C.Perf()
   elseif cmd == "errors" then
     local buf = ns.db.errors or {}
     if rest == "clear" then ns.db.errors = {} ns.Print("error list cleared") return end

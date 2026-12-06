@@ -88,6 +88,7 @@ func main() {
 		os.Exit(decodeFile(*decode, os.Stdout))
 	}
 	debug.SetMemoryLimit(32 << 20) // stay well below 40 MB
+	platform.LowPriority()         // never take CPU time from the game
 
 	dir, err := config.Dir()
 	if err != nil {

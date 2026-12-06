@@ -23,6 +23,9 @@ S.MAX_RETRIES = 3
 S.RETRY_DELAY = 3     -- seconds, times the attempt number
 
 local chatSaved = {}
+S.SCAN_EVERY = 600 -- seconds a frame scan is kept: walking every frame of a big UI is a visible hitch
+S.scans = 0
+S.lastScanMs = nil
 
 local CHAT_EXTRA = {
   "GeneralDockManager", "ChatFrameMenuButton", "ChatFrameChannelButton",
@@ -107,9 +110,10 @@ end
 
 local function scanChatLike()
   if not EnumerateFrames then return {} end
-  if GetTime() - scannedAt < 60 or (InCombatLockdown and InCombatLockdown() and scannedAt > -1000) then
+  if GetTime() - scannedAt < S.SCAN_EVERY or (InCombatLockdown and InCombatLockdown() and scannedAt > -1000) then
     return scanned
   end
+  local t0 = debugprofilestop and debugprofilestop()
   scanned, scannedAt = {}, GetTime()
   local f = EnumerateFrames()
   local guard = 0
@@ -118,7 +122,7 @@ local function scanChatLike()
     if not forbidden(f) then
 
       local ok, otype = pcall(f.GetObjectType, f)
-      local okName, name = pcall(function() return f.GetName and f:GetName() end)
+      local okName, name = pcall(f.GetName, f) -- no closure per frame: tens of thousands of frames
       if not okName then name = nil end
       local chatName = type(name) == "string" and name:lower():find("chat", 1, true)
       if (ok and otype == "ScrollingMessageFrame") or chatName then
@@ -127,6 +131,8 @@ local function scanChatLike()
     end
     f = EnumerateFrames(f)
   end
+  if t0 then S.lastScanMs = debugprofilestop() - t0 end
+  S.scans = S.scans + 1
   return scanned
 end
 

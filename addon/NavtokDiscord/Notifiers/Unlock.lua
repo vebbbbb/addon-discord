@@ -120,7 +120,12 @@ function N:Init()
     ns.On(e, function() N:ScanSpecs() end)
   end
   ns.On("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", function(_, id, new, old) N:OnRenown(id, new, old) end)
-  ns.On("SKILL_LINES_CHANGED", function() N:ScanRiding() end)
+  -- SKILL_LINES_CHANGED comes with every skill-up: one scan of the skill list per second at most
+  ns.On("SKILL_LINES_CHANGED", function()
+    if N.skillScanQueued then return end
+    N.skillScanQueued = true
+    ns.After(1, function() N.skillScanQueued = false N:ScanRiding() end)
+  end)
   for _, e in ipairs({ "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB" }) do
     ns.On(e, function() N:CheckDualSpec() end)
   end

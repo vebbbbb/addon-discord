@@ -14,6 +14,12 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
+// LowPriority lets the game win every fight for the CPU: decoding and scaling a screenshot should never
+// cost the player frames.
+func LowPriority() {
+	_ = windows.SetPriorityClass(windows.CurrentProcess(), windows.BELOW_NORMAL_PRIORITY_CLASS)
+}
+
 const runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
 
 // SetAutoStart adds/removes NAVTOK in HKCU\...\Run (no admin rights needed).

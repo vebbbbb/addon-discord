@@ -88,6 +88,14 @@ function FrameMT:RegisterEvent(e)
   self.events[e] = true
 end
 function FrameMT:UnregisterEvent(e) self.events[e] = nil end
+-- unit events: only the given units reach the handler (like the real RegisterUnitEvent)
+function FrameMT:RegisterUnitEvent(e, ...)
+  if W.unknownEvents[e] then error("Attempt to register unknown event \"" .. e .. "\"") end
+  self.events[e] = true
+  self.unitFilter = self.unitFilter or {}
+  self.unitFilter[e] = {}
+  for _, u in ipairs({ ... }) do self.unitFilter[e][u] = true end
+end
 function FrameMT:Show() self.shown = true end
 function FrameMT:Hide() self.shown = false end
 function FrameMT:IsShown() return self.shown end
@@ -176,7 +184,8 @@ end
 
 function W.Fire(event, ...)
   for _, f in ipairs(W.frames) do
-    if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    local only = f.unitFilter and f.unitFilter[event]
+    if f.events[event] and f.scripts.OnEvent and (not only or only[(...)]) then f.scripts.OnEvent(f, event, ...) end
   end
 end
 
@@ -362,6 +371,11 @@ W.cursor = nil       -- link on the cursor
 W.merchant = {}
 function BuyMerchantItem(index, qty) if W.hooks.BuyMerchantItem then W.hooks.BuyMerchantItem(index, qty) end end
 -- merchant tooltip: W.merchant[index].tooltip = list of lines; price in copper
+function debugprofilestop() return W.now * 1000 end
+C_AddOnProfiler = { GetAddOnMetric = function(_, metric) return W.profiler and W.profiler[metric] or 0 end }
+Enum = Enum or {}
+Enum.AddOnProfilerMetric = { SessionAverageTime = 0, RecentAverageTime = 1, PeakTime = 4, CountTimeOver1Ms = 5,
+  CountTimeOver5Ms = 6, CountTimeOver10Ms = 7 }
 -- group loot method: W.lootMethod = 2 is Master Looter (Enum.LootMethod.Masterlooter)
 W.lootMethod = 0
 Enum = Enum or {}

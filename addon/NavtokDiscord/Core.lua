@@ -136,10 +136,13 @@ function ns.On(event, fn)
   table.insert(handlers[event], fn)
 end
 
+ns.eventCount = {} -- event -> how often it reached NAVTOK (/navtok perf)
+
 function ns.Dispatch(event, ...)
   if ns.Probe and ns.Probe.enabled then ns.Probe.OnEvent(event, ...) end
   local list = handlers[event]
   if not list then return end
+  ns.eventCount[event] = (ns.eventCount[event] or 0) + 1
   for _, fn in ipairs(list) do
     local ok, err = pcall(fn, event, ...)
     if not ok then ns.Error(event, err) end
@@ -147,6 +150,31 @@ function ns.Dispatch(event, ...)
 end
 
 eventFrame:SetScript("OnEvent", function(_, event, ...) ns.Dispatch(event, ...) end)
+
+-- A unit event for only the given units (RegisterUnitEvent): UNIT_HEALTH & co. registered the normal way
+-- reach the addon for EVERY unit - nameplates, party, raid, pets - hundreds of times a second in a dungeon.
+local unitFrame = CreateFrame("Frame")
+local unitHandlers = {}
+unitFrame:SetScript("OnEvent", function(_, event, ...)
+  local list = unitHandlers[event]
+  if not list then return end
+  ns.eventCount[event] = (ns.eventCount[event] or 0) + 1
+  for _, fn in ipairs(list) do
+    local ok, err = pcall(fn, event, ...)
+    if not ok then ns.Error(event, err) end
+  end
+end)
+
+function ns.OnUnit(event, fn, ...)
+  if not unitFrame.RegisterUnitEvent then return ns.On(event, fn) end -- (all units; the handler filters)
+  if not unitHandlers[event] then
+    unitHandlers[event] = {}
+    if not pcall(unitFrame.RegisterUnitEvent, unitFrame, event, ...) then
+      ns.unknownEvents[event] = true
+    end
+  end
+  table.insert(unitHandlers[event], fn)
+end
 
 -------------------------------------------------------------------------------
 -- Notifier registry
