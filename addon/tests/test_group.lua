@@ -81,3 +81,23 @@ H.test("group: the same final boss again 15 minutes later posts again", function
   W.Advance(2)
   H.eq(#H.EventsOfType(ns, "dungeon"), 2)
 end)
+
+H.test("group: a member who switched the kind off does not claim (the others would be silenced)", function()
+  local ns = H.Boot({ setup = function(w) w.party = { "Kjell" } end })
+  ns.settings.enabled.dungeon = false
+  enter("Deadmines", "party", 36)
+  W.sent = {}
+  W.Fire("ENCOUNTER_END", 2747, "Edwin VanCleef", 0, 5, 1)
+  W.Advance(2)
+  H.eq(#W.sent, 0, "no claim message sent")
+  H.eq(#H.EventsOfType(ns, "dungeon"), 0)
+end)
+
+H.test("group: a pvp kill is not shared or collected while the pvp kind is off", function()
+  local ns = H.Boot({ setup = function(w) w.party = { "Kjell" } end })
+  ns.settings.enabled.pvp = false
+  W.sent = {}
+  ns.notifiers.pvp:OwnKill("Gankster")
+  H.eq(#W.sent, 0, "no H message")
+  H.ok(ns.notifiers.pvp.fight == nil or next(ns.notifiers.pvp.fight.victims) == nil, "no fight recorded")
+end)

@@ -171,3 +171,14 @@ H.test("equip: a burst of bag updates is one bag scan", function()
   W.Advance(1.1)
   H.eq(scans, 1, "one scan after it")
 end)
+
+H.test("equip: declining the bind popup from a bag and equipping something else does not post", function()
+  local ns = H.Boot()
+  W.items[3500] = { name = "Blue BoP Helm", quality = 3, equipLoc = "INVTYPE_HEAD", classID = 4, subclassID = 4 }
+  W.cursor = nil -- the popup came from a right-click in a bag: nothing on the cursor
+  W.Fire("AUTOEQUIP_BIND_CONFIRM", 1)
+  W.equipped[1] = link(3500, "Blue BoP Helm")
+  W.Advance(2)
+  W.Fire("PLAYER_EQUIPMENT_CHANGED", 1, true)
+  H.eq(#H.EventsOfType(ns, "equip"), 0)
+end)

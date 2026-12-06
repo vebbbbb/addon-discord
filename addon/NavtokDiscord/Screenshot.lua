@@ -294,7 +294,9 @@ function S.OnUpdate()
       S.OnFailed()
     end
     S.shots = S.shots + 1
-    if current then ns.MarkShot(current.ev, time()) end
+    -- a picture that was not taken must not stamp the event (the late matcher would attach whatever
+    -- screenshot lies within 3 s of that time)
+    if ok and current then ns.MarkShot(current.ev, time()) end
     S.state = "shot"
     frameCount = 0
     return
@@ -332,3 +334,11 @@ S.driver = driver
 -- The client tells whether the file was written. SCREENSHOT_FAILED retries the picture.
 ns.On("SCREENSHOT_FAILED", function() S.OnFailed() end)
 ns.On("SCREENSHOT_SUCCEEDED", function() S.last = nil end)
+
+-- The first frame scan walks every frame of the UI: do it once, a few seconds after the loading screen and
+-- out of combat, not inside the first capture (a boss kill).
+ns.On("PLAYER_ENTERING_WORLD", function()
+  ns.After(8, function()
+    if not (InCombatLockdown and InCombatLockdown()) then pcall(chatFrames) end
+  end)
+end)

@@ -240,9 +240,11 @@ end
 
 function N:Post(link, count, quality, name, roll)
   local itemId = itemIdOf(link)
+  -- an item handed out by the master looter follows "Need roll wins" when it is below epic, "Epic loot" otherwise
+  local kind = (roll == "master" and (quality or 0) < minQuality()) and "need" or nil
   name = name or link:match("%[(.-)%]") or ("item " .. tostring(itemId))
   if ns.Emit("loot", { itemId = itemId, quality = quality, count = count, item = name, roll = roll,
-    gear = N.GearText(link), stats = ns.API.StatsText(link) }) then
+    gear = N.GearText(link), stats = ns.API.StatsText(link) }, { kind = kind }) then
     N.Remember(itemId)
   end
 end
@@ -256,7 +258,8 @@ function N:Handle(link, count)
   end
   local name, _, quality = ns.API.ItemInfo(link)
   if quality == nil then
-    self.pending[itemId] = { link = link, count = count, since = GetTime() }
+    local waiting = self.pending[itemId]
+    self.pending[itemId] = { link = link, count = (waiting and waiting.count or 0) + (count or 1), since = GetTime() }
     ns.After(self.RESOLVE_TIMEOUT, function() self:Timeout(itemId) end)
     return
   end
@@ -317,7 +320,8 @@ function N:ScanHistory()
     if ok and isDone and winnerIdx and link and rollID and not self.historyDone[rollID] then
       local ok2, name, _, rollType, roll = pcall(H.GetPlayerInfo, i, winnerIdx)
       if ok2 then
-        self.historyDone[rollID] = true
+        self.historyDone[rollID] = GetTime()
+        ns.Prune(self.historyDone, 300)
         local who = shortName(name)
         if rollType == 1 and (who == me or (who and me and who:sub(1, #me + 1) == me .. " ")) then
           self:Won(link, tonumber(roll), true)
@@ -362,7 +366,8 @@ function N:ScanModern(encounterID)
     local d, w = x.drop, x.drop.winner
     local key = "m" .. tostring(x.enc) .. ":" .. tostring(d.lootListKey or d.lootListID)
     if w and d.itemHyperlink and not self.historyDone[key] then
-      self.historyDone[key] = true
+      self.historyDone[key] = GetTime()
+      ns.Prune(self.historyDone, 300)
       if w.isSelf and isNeedState(w.state) then self:Won(d.itemHyperlink, tonumber(w.roll), true) end
     end
   end

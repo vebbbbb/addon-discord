@@ -141,3 +141,16 @@ H.test("dungeon: an empty instance name right after zoning falls back to the zon
   W.Fire("ENCOUNTER_END", 9001, "Some Boss", 0, 5, 1)
   H.contains(H.EventsOfType(ns, "dungeon")[1].raw, '"instance":"Blackrock Depths"')
 end)
+
+H.test("dungeon: the same dungeon days later is a new run, not the old one continued", function()
+  local ns = H.Boot()
+  enter("Deadmines", "party", 36)
+  W.Fire("ENCOUNTER_END", 2741, "Rhahk'Zor", 0, 5, 1)
+  W.player.dead = true
+  enter(nil) -- died and released: the run is kept as "away"
+  H.eq(ns.char.run.bosses, 1)
+  W.player.dead = false
+  W.Advance(7 * 3600)
+  enter("Deadmines", "party", 36)
+  H.eq(ns.char.run.bosses, 0, "fresh run")
+end)

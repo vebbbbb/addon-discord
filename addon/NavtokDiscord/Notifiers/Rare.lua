@@ -38,7 +38,8 @@ end
 
 function N:Post(guid, s)
   if self.posted[guid] then return end
-  self.posted[guid] = true
+  self.posted[guid] = GetTime()
+  ns.Prune(self.posted, 300)
   local data = {
     npc = s.name, npcId = s.npcId, classification = s.classification,
     mobLevel = (s.level and s.level > 0) and s.level or nil,
@@ -48,7 +49,7 @@ function N:Post(guid, s)
   ns.Group.Share("E:" .. tostring(guid), function() -- one post per group
     data.group = ns.Group.MembersText()
     ns.Emit("rare", data)
-  end)
+  end, "rare")
 end
 
 function N:Check(unit)

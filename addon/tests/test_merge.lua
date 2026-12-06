@@ -93,3 +93,14 @@ H.test("merge: the barcode keeps whole extra lines when space runs out", functio
   H.ok(not p:find("Cenarion", 1, true), "last line dropped whole")
   H.ok(not p:find("; $"), "no dangling separator")
 end)
+
+H.test("merge: the winner keeps the lines it already carries (weekly satchel loot + a loot line)", function()
+  local ns = H.Boot()
+  local etype, data = ns.Merge.Combine({
+    { type = "weekly", data = { item = "Gold Ring", more = "4x Thorium Bar" }, opts = {}, at = 0 },
+    { type = "loot", data = { item = "Thunderfury" }, opts = {}, at = 0 },
+  })
+  H.eq(etype, "weekly")
+  H.contains(data.more, "4x Thorium Bar")
+  H.contains(data.more, "Looted [Thunderfury]")
+end)

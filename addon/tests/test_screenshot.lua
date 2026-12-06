@@ -203,3 +203,14 @@ H.test("screenshot: EllesmereUI chat is hidden even when the frame walk finds no
   H.eq(seen.smf, 0, "message frame found through the panel")
   H.eq(seen.strip, 0, "tab strip found through UIParent")
 end)
+
+H.test("screenshot: a picture that was not taken does not stamp the event with a shot time", function()
+  local ns = boot()
+  W.screenshotError = "blocked"
+  local ev = ns.EmitNow("loot", { itemId = 1 })
+  W.Frame(); W.Frame(); W.Frame()
+  H.ok(ev.shot == nil, "no shot time without a picture")
+  W.screenshotError = nil
+  W.Advance(4) -- the retry takes it
+  H.ok(ev.shot ~= nil, "stamped when the retry worked")
+end)

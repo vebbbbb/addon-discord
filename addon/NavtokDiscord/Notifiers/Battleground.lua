@@ -108,7 +108,7 @@ function N:Finish(winner, runMs)
       local names = ns.Group.InGroup() and ns.Group.PartyText() or nil
       data.group = names
       ns.Emit("bg", data, { priority = true })
-    end)
+    end, "bg")
   end)
 end
 

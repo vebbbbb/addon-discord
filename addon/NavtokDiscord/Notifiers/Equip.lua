@@ -31,8 +31,12 @@ function N:ScanBags()
   local seen = {}
   for bag = 0, (NUM_BAG_SLOTS or 4) do
     for slot = 1, bagSlots(bag) do
-      local id, isBound = slotInfo(bag, slot)
-      if id and isBound == false then seen[id] = true end
+      -- the cheap item ID first; the full slot info (a table each) only for gear
+      local cheap = ns.API.BagItemID(bag, slot)
+      if cheap and ns.API.IsEquippable(cheap) then
+        local id, isBound = slotInfo(bag, slot)
+        if id and isBound == false then seen[id] = true end
+      end
     end
   end
   self.unbound = seen
@@ -54,7 +58,9 @@ function N:OnEquipmentChanged(slot)
   local id = itemIdOf(link)
   if not id then return end
   local p = self.pending
-  local viaPopup = p and GetTime() - p.at <= self.WINDOW and (not p.id or p.id == id)
+  -- a popup from the bag has no item on the cursor (p.id nil): then only an item known to be an unbound BoE counts,
+  -- so declining the popup and equipping something else a moment later does not post
+  local viaPopup = p and GetTime() - p.at <= self.WINDOW and ((p.id and p.id == id) or (not p.id and self.unbound[id]))
   local viaBags = self.unbound[id]
   if viaPopup then self.pending = nil end
   self.unbound[id] = nil

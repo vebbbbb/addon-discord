@@ -136,6 +136,20 @@ function ns.On(event, fn)
   table.insert(handlers[event], fn)
 end
 
+-- Keeps a session-long table from growing forever: above `max` entries the oldest half goes. The age of an
+-- entry is its value when that is a GetTime() stamp, else stampOf(value).
+function ns.Prune(t, max, stampOf)
+  local n = 0
+  for _ in pairs(t) do n = n + 1 end
+  if n <= max then return end
+  local list = {}
+  for k, v in pairs(t) do
+    list[#list + 1] = { k, stampOf and stampOf(v) or (type(v) == "number" and v) or 0 }
+  end
+  table.sort(list, function(a, b) return a[2] < b[2] end)
+  for i = 1, n - math.floor(max / 2) do t[list[i][1]] = nil end
+end
+
 ns.eventCount = {} -- event -> how often it reached NAVTOK (/navtok perf)
 
 function ns.Dispatch(event, ...)

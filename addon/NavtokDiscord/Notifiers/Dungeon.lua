@@ -11,6 +11,7 @@ local _, ns = ...
 local N = ns.NewNotifier("dungeon")
 
 N.DELAY = 0.5
+N.RUN_STALE = 6 * 3600 -- a run with no boss for this long is over (a wipe days ago must not carry over)
 
 local function where()
   if not GetInstanceInfo then return nil end
@@ -126,6 +127,10 @@ end
 function N:Zone()
   local here = where()
   local run = self:Run()
+  if run and here and here.map == run.map and time() - (run.lastAt or run.start or 0) > N.RUN_STALE then
+    ns.char.run = nil -- the same dungeon again, but long after the last boss: a new run, not a continuation
+    run = nil
+  end
   if run and here and here.map == run.map then
     if (run.instance or "") == "" then run.instance = here.instance end -- name was not known yet
     run.away = nil -- back inside (runback after a death, or /reload)
@@ -168,7 +173,7 @@ function N:Handle(encounterID, encounterName, _difficultyID, _groupSize, success
     ns.Group.Share("K:" .. tostring(id or encounterName), function()
       data.group = ns.Group.MembersText()
       ns.Emit("dungeon", data, { delay = self.DELAY, priority = true })
-    end)
+    end, "dungeon")
   elseif run and not run.done then
     local ev = ns.Emit("dungeon", { encounterId = id, encounter = encounterName, instance = run.instance },
       { delay = self.DELAY, priority = true, candidate = true })

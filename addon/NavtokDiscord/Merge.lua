@@ -130,7 +130,10 @@ function M.Combine(items)
     if levelUp > 0 then data.lup = levelUp end
     ns.lastLegacyPostAt = GetTime()
   end
-  if #lines > 0 then data.more = table.concat(lines, M.SEP) end
+  if #lines > 0 then
+    -- keep what the winning event already carries (the weekly post's satchel loot)
+    data.more = (data.more and data.more ~= "" and (data.more .. M.SEP) or "") .. table.concat(lines, M.SEP)
+  end
   if #items > 1 then
     ns.Debug(("merged %d events into one %s post"):format(#items, win.type))
   end

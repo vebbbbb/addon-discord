@@ -242,7 +242,7 @@ function A.PvPRank()
     if ok and r then return r end
   end
   if GetPVPLifetimeStats then
-    local _, maxRank = GetPVPLifetimeStats()
+    local _, _, maxRank = GetPVPLifetimeStats() -- honorable kills, dishonorable kills, highest rank
     return tonumber(maxRank)
   end
 end
@@ -292,6 +292,14 @@ end
 function A.BagLink(bag, slot)
   if C_Container and C_Container.GetContainerItemLink then return C_Container.GetContainerItemLink(bag, slot) end
   if GetContainerItemLink then return GetContainerItemLink(bag, slot) end
+end
+
+-- item ID only (no table per slot: the full container info allocates ~15 fields each)
+function A.BagItemID(bag, slot)
+  if C_Container and C_Container.GetContainerItemID then return C_Container.GetContainerItemID(bag, slot) end
+  if GetContainerItemID then return GetContainerItemID(bag, slot) end
+  local link = A.BagLink(bag, slot)
+  return link and tonumber(link:match("item:(%d+)"))
 end
 
 -- itemID, isBound (nil when unknown)

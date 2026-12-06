@@ -101,6 +101,7 @@ function N:Fight()
 end
 
 function N:AddKill(victim, member)
+  if not ns.IsEnabled("pvp") then return end -- off: no fight, no claim of the group post
   local f = self:Fight()
   f.victims[victim] = true
   f.members[member] = true
@@ -112,6 +113,7 @@ function N:AddKill(victim, member)
 end
 
 function N:OwnKill(victim)
+  if not ns.IsEnabled("pvp") then return end
   local me = ns.playerName
   self:AddKill(victim, me)
   ns.Group.Send("H", victim)

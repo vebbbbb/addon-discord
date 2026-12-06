@@ -93,7 +93,10 @@ end
 
 -- Runs fn() on exactly one of the group's NAVTOK addons that saw `key` (alphabetically first
 -- name). Solo: right away.
-function G.Share(key, fn)
+function G.Share(key, fn, kind)
+  -- a member who switched this kind off must not take part: the alphabetically first claimant posts, and a
+  -- claimant that cannot post would silence the whole group
+  if kind and ns.IsEnabled and not ns.IsEnabled(kind) then return end
   if G.IsDone(key) then return end
   if not G.InGroup() then
     fn()
@@ -120,6 +123,7 @@ function G.Resolve(key)
   end
   if first == me() then
     G.done[key] = GetTime()
+    ns.Prune(G.done, 200)
     p.fn()
   end
 end
@@ -127,6 +131,7 @@ end
 -- Tells the group that `key` was posted (they skip it from now on).
 function G.Done(key)
   G.done[key] = GetTime()
+  ns.Prune(G.done, 200)
   G.Send("D", key)
 end
 
@@ -148,6 +153,11 @@ function G.OnMessage(prefix, msg, _, sender)
     else
       G.early[payload] = G.early[payload] or {}
       G.early[payload][sender] = GetTime()
+      ns.Prune(G.early, 100, function(v)
+        local newest = 0
+        for _, at in pairs(v) do newest = math.max(newest, at) end
+        return newest
+      end)
     end
   elseif kind == "D" then
     G.done[payload] = GetTime()

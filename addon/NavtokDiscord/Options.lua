@@ -11,7 +11,7 @@ O.KINDS = {
   { "buy", "Gear bought (Reals, Honor, reputation)" }, { "weekly", "Weekly quest vendor item" },
   { "recipe", "Recipes learned" }, { "level", "Level up" }, { "skill", "Profession milestones" },
   { "reputation", "Reputation" }, { "dungeon", "Dungeon / raid clears" }, { "bg", "Battlegrounds" },
-  { "rare", "Rare kills" }, { "legacy", "Legacy challenges" },
+  { "rare", "Rare kills" }, { "legacy", "Legacy challenges and levels" },
   { "quest", "Quest rewards" }, { "riding", "Riding skill" }, { "dualspec", "Dual spec" },
   { "profspec", "Profession specializations" },
   { "pvp", "World PvP / ranks / HK milestones" },

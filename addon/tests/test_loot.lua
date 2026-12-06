@@ -354,3 +354,35 @@ H.test("loot: items handed out by the Master Looter post from blue up; epics alw
   W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. green .. ".") -- green: below blue
   H.eq(#H.EventsOfType(ns, "loot"), 1, "runes and greens are not posted")
 end)
+
+H.test("loot: items from the Master Looter follow 'Need roll wins' below epic and 'Epic loot' for epics", function()
+  local ns = H.Boot()
+  local blue = "|cff0070dd|Hitem:4200::::::::60:::::|h[Blue Boots]|h|r"
+  local epic = "|cffa335ee|Hitem:4201::::::::60:::::|h[Epic Helm]|h|r"
+  W.items[4200] = { name = "Blue Boots", quality = 3, equipLoc = "INVTYPE_FEET" }
+  W.items[4201] = { name = "Epic Helm", quality = 4, equipLoc = "INVTYPE_HEAD" }
+  W.lootMethod = 2
+  ns.settings.enabled.need = false
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. blue .. ".")
+  H.eq(#H.EventsOfType(ns, "loot"), 0, "blue master loot is off with need rolls off")
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. epic .. ".")
+  H.eq(#H.EventsOfType(ns, "loot"), 1, "epic master loot still follows epic loot")
+  H.Gap()
+  ns.settings.enabled.need, ns.settings.enabled.loot = true, false
+  W.Fire("CHAT_MSG_LOOT", "You receive loot: " .. blue .. ".")
+  H.eq(#H.EventsOfType(ns, "loot"), 2, "blue master loot follows need rolls, not epic loot")
+end)
+
+H.test("core: Prune drops the oldest half above the limit", function()
+  local ns = H.Boot()
+  local t = {}
+  for i = 1, 10 do t["k" .. i] = i end
+  ns.Prune(t, 10)
+  H.eq(t.k1, 1, "at the limit nothing goes")
+  t.k11 = 11
+  ns.Prune(t, 10)
+  local n = 0
+  for _ in pairs(t) do n = n + 1 end
+  H.eq(n, 5)
+  H.ok(t.k11 and t.k10 and not t.k1, "the newest stay")
+end)
