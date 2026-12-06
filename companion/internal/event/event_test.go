@@ -65,3 +65,25 @@ func TestCandidateFlag(t *testing.T) {
 		t.Fatal("json candidate")
 	}
 }
+
+// A world PvP kill screenshot is kept for the fight summary, never posted, even without the C flag.
+func TestPvPKillIsAlwaysACandidate(t *testing.T) {
+	e, err := ParsePayload([]byte("H\x1f\x1f1764160000\x1f5\x1fVeb\x1f7\x1f60\x1fkill\x1f\x1f\x1f\x1f\x1f\x1fGankster"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !e.Candidate {
+		t.Fatal("barcode pvp kill not a candidate")
+	}
+	j, err := ParseJSON(`{"type":"pvp","ts":1764160000,"seq":5,"char":"Veb","data":{"sub":"kill","extra":"Gankster"}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !j.Candidate {
+		t.Fatal("SavedVariables pvp kill not a candidate")
+	}
+	w, _ := ParseJSON(`{"type":"pvp","ts":1764160000,"seq":6,"char":"Veb","data":{"sub":"worldpvp","count":3}}`)
+	if w.Candidate {
+		t.Fatal("world PvP summary marked as candidate")
+	}
+}

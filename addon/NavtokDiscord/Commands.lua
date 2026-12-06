@@ -32,7 +32,7 @@ function C.Status()
   end
   for _, line in ipairs(ns.Options.Summary()) do ns.Print(line) end
   ns.Print("commands: settings | on|off <type> | set <name> <value> | test <type> | position <tl|tr|bl|br> | "
-    .. "chat on|off | done | debug | probe | errors | perf")
+    .. "chat on|off | mode screenshot|band | done | debug | probe | errors | perf")
 end
 
 -- /navtok perf: what NAVTOK costs (the client's own add-on profiler) and which events reach it most

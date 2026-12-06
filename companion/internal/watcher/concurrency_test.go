@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -55,5 +56,24 @@ func TestScreenshotsAreHandledFewAtATime(t *testing.T) {
 	}
 	if peak > MaxConcurrent {
 		t.Fatalf("%d screenshots were handled at the same time, limit %d", peak, MaxConcurrent)
+	}
+}
+
+// Deleted screenshots leave the seen set; the ones still there stay known.
+func TestSeenForgetsDeletedScreenshots(t *testing.T) {
+	dir := t.TempDir()
+	keep := filepath.Join(dir, "WoWScrnShot_010100_000001.jpg")
+	gone := filepath.Join(dir, "WoWScrnShot_010100_000002.jpg")
+	if err := os.WriteFile(keep, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w := &Watcher{seen: map[string]bool{strings.ToLower(keep): true, strings.ToLower(gone): true}}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.forgetGone(dir, entries)
+	if !w.seen[strings.ToLower(keep)] || w.seen[strings.ToLower(gone)] {
+		t.Fatalf("seen = %v", w.seen)
 	}
 }

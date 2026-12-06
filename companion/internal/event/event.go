@@ -126,7 +126,16 @@ func ParsePayload(p []byte) (*Event, error) {
 			e.Data[name] = parts[7+i]
 		}
 	}
+	keepOnly(e)
 	return e, nil
+}
+
+// keepOnly marks events that only carry a screenshot for a later summary as candidates, even
+// when the flag is missing: a single world PvP kill is never a post of its own.
+func keepOnly(e *Event) {
+	if e.Type == "pvp" && e.Data["sub"] == "kill" {
+		e.Candidate = true
+	}
 }
 
 // EncodePayload builds a payload the way the addon does (no truncation; used by tests/test posts).
@@ -198,6 +207,7 @@ func ParseJSON(line string) (*Event, error) {
 			e.Data[k] = string(b)
 		}
 	}
+	keepOnly(e)
 	return e, nil
 }
 

@@ -306,6 +306,7 @@ func (w *Watcher) rescan(ctx context.Context, full bool) {
 			}
 			continue
 		}
+		w.forgetGone(d, entries)
 		for _, e := range entries {
 			if e.IsDir() || !IsScreenshot(e.Name()) {
 				continue
@@ -321,6 +322,32 @@ func (w *Watcher) rescan(ctx context.Context, full bool) {
 				w.screenshot(ctx, p)
 			}
 		}
+	}
+}
+
+// forgetGone drops screenshots of folder d that no longer exist (deleted or moved by the player or
+// delete_screenshots) from the seen set, so it does not grow for as long as NAVTOK runs.
+func (w *Watcher) forgetGone(d string, entries []os.DirEntry) {
+	present := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		present[strings.ToLower(e.Name())] = true
+	}
+	dir := strings.ToLower(filepath.Clean(d))
+	var gone []string
+	w.mu.Lock()
+	for key := range w.seen {
+		if filepath.Dir(key) == dir && !present[filepath.Base(key)] {
+			gone = append(gone, key)
+		}
+	}
+	w.mu.Unlock()
+	for _, key := range gone {
+		if _, err := os.Stat(filepath.Join(d, filepath.Base(key))); err == nil {
+			continue // written after the listing
+		}
+		w.mu.Lock()
+		delete(w.seen, key)
+		w.mu.Unlock()
 	}
 }
 

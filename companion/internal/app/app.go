@@ -59,6 +59,9 @@ type App struct {
 	now   func() time.Time
 	svMu  sync.Mutex
 	chars sync.Map // char name -> realm (learned from SavedVariables)
+	// failed: event keys Discord refused for good. The late path would otherwise find them in
+	// SavedVariables again after every /reload and repost (and fail) each time; a restart clears it.
+	failed sync.Map
 	// addon settings learned from SavedVariables (barcode corner/size for undecodable shots)
 	setMu    sync.Mutex
 	position string
@@ -133,7 +136,8 @@ func (a *App) skip(e *event.Event) bool {
 	if e.Test && a.Cfg.SkipTestEvents {
 		return true
 	}
-	return false
+	_, failed := a.failed.Load(e.Key())
+	return failed
 }
 
 func (a *App) enrich(e *event.Event) {
@@ -239,6 +243,7 @@ func (a *App) enqueue(e *event.Event, jpg []byte, shotPath string, rect image.Re
 		if err != nil {
 			a.State.Release(e)
 			_ = a.State.DropPending(e)
+			a.failed.Store(e.Key(), true)
 			logx.Printf("post %s failed permanently: %v", e.Key(), err)
 			var pe *discord.PermanentError
 			if errors.As(err, &pe) && (pe.Status == 401 || pe.Status == 403 || pe.Status == 404) {

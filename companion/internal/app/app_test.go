@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -414,5 +415,48 @@ func TestQueuedPostSurvivesRestart(t *testing.T) {
 	time.Sleep(500 * time.Millisecond)
 	if rec2.count() != 0 {
 		t.Fatal("posted twice after restart")
+	}
+}
+
+type refuser struct{ calls atomic.Int32 }
+
+func (r *refuser) Post(context.Context, discord.Message, []byte) error {
+	r.calls.Add(1)
+	return &discord.PermanentError{Status: 400, Body: "bad"}
+}
+
+// A post Discord refuses for good is not retried by the late path after every /reload.
+func TestPermanentFailureIsNotRepostedFromSavedVars(t *testing.T) {
+	old := SVGrace
+	SVGrace = 0
+	defer func() { SVGrace = old }()
+	e := newEnv(t)
+	os.WriteFile(filepath.Join(e.dataDir, "state.json"), []byte(fmt.Sprintf(`{"installed_at":%d}`, time.Now().Unix()-3600)), 0o600)
+	st, err := state.Open(e.dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := &refuser{}
+	c, _ := wowdetect.ClientFromDir(e.client)
+	a := New(config.Defaults(), st, discord.NewSender(ref), notify.New(nil), []wowdetect.Client{c})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go a.Run(ctx)
+	time.Sleep(100 * time.Millisecond)
+
+	ev := levelEvent(time.Now().Unix()-20, 1, 20)
+	svPath := filepath.Join(e.sv, "NavtokDiscord.lua")
+	os.WriteFile(svPath, []byte(svFile(ev)), 0o644)
+	deadline := time.Now().Add(5 * time.Second)
+	for ref.calls.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if ref.calls.Load() != 1 {
+		t.Fatalf("first attempt: %d calls", ref.calls.Load())
+	}
+	os.WriteFile(svPath, []byte(svFile(ev)+"\n"), 0o644) // another /reload
+	time.Sleep(2500 * time.Millisecond)
+	if n := ref.calls.Load(); n != 1 {
+		t.Fatalf("refused post was sent %d times", n)
 	}
 }

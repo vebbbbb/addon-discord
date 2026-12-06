@@ -39,9 +39,11 @@ Settings, state and log live in `~/.config/NAVTOK/`.
 
 | Event | When |
 |---|---|
-| Loot | you loot an epic (or better) item |
+| Loot | you loot an epic (or better) item, or receive one in a trade. With **master loot** on, items the master looter gives you post from blue up: "Received [Item] (Master Loot)" |
 | Need roll | you **win something on a Need roll**: "Won [Item] (Need 87)". Blue or better by default; recipes, patterns and plans always; never runes, essences, gems or lockboxes everyone needs (list in `Data/NeedIgnore.lua`) |
 | BoE equipped | you equip a Bind-on-Equip item (blue or better) |
+| Gear bought | you buy gear for **Tarnished Undermine Reals**, **Honor** (PvP gear) or from a **reputation vendor** (Alterac Valley, Warsong Gulch, Arathi Basin, ...). Several purchases in a row are one post |
+| Weekly | the Dire Maul weekly satchel (Pix Xizzix): the vendor item you got (Gold Nugget 10g ... Gold Ring 100g) with its sell price |
 | Recipe | you learn a recipe/pattern/plan **from an item**: Alchemy and Enchanting from green, other professions from blue (trainer recipes are not posted) |
 | Quest reward | notable quest turn-ins: **attunements** (Onyxia, Molten Core), **Tier 0.5** upgrade stages, **epic** rewards, blue rewards from **dungeon/raid quests** that your class can equip, and a short allowlist (Carrot on a Stick, ...) |
 | Riding | you learn riding (normal mount) or epic riding |
@@ -78,13 +80,15 @@ a dungeon summary, a battleground result or a world PvP fight is posted **once f
 |---|---|
 | `/navtok` | status, what is posted, and the list of commands |
 | `/navtok settings` | window: switch post types on/off, minimum rarity, profession milestones, level interval |
-| `/navtok off <type>` / `on <type>` | e.g. `/navtok off rare` (types: loot, need, equip, recipe, level, skill, reputation, dungeon, bg, rare, legacy, quest, riding, dualspec, profspec, pvp) |
+| `/navtok off <type>` / `on <type>` | e.g. `/navtok off rare` (types: loot, need, equip, buy, weekly, recipe, level, skill, reputation, dungeon, bg, rare, legacy, quest, riding, dualspec, profspec, pvp) |
 | `/navtok errors` | the last errors NAVTOK caught (send these when something does not post) |
 | `/navtok set <name> <value>` | `loot epic`, `need green`, `boe rare`, `recipe green`, `skills 75,150,225,300`, `levels 5` |
-| `/navtok test <type>` | post a fake event (marked TEST). Types: loot, skill, level, reputation, death, dungeon, bg, legacy, rare, equip, recipe |
+| `/navtok test <type>` | post a fake event (marked TEST). Types: bg, death, dungeon, equip, legacy, level, loot, buy, pvp, quest, rare, recipe, reputation, skill, unlock, weekly |
 | `/navtok position tl\|tr\|bl\|br` | move the barcode to another screen corner (default top-right) |
 | `/navtok chat on\|off` | hide chat in screenshots (default on) |
 | `/navtok done` | ask "dungeon complete?" for a run you left by dying (no popup appears then) |
+| `/navtok mode screenshot\|band` | how events reach NAVTOK: screenshots (default) or plan B band capture (also set `plan_b_band_capture` in the companion) |
+| `/navtok perf` | NAVTOK's CPU use per frame and its busiest game events (send this with an FPS complaint) |
 | `/navtok debug` | debug messages |
 | `/navtok probe` | diagnostics for testers (see VERIFY.md) |
 | `/navtok probe quest` | prints quest ID, title, tag and reward IDs at every quest turn-in (for the data files) |

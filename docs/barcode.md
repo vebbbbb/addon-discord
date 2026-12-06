@@ -82,17 +82,17 @@ posted.
 
 | code | type | fields 7… (in order) | shortened first when > 160 bytes |
 |---|---|---|---|
-| `L` | loot | itemId, quality, count, item, roll (`need` or empty), rollValue, gear (`<classID>.<subclassID>.<SLOT>`, e.g. `2.4.WEAPON` = one-handed mace), stats (`STR12,STA20,ARM180,DODGE1%`: base stats from GetItemStats, then the English "Equip:" effects; trailing entries are dropped first when the payload is too long) | item |
+| `L` | loot | itemId, quality, count, item, roll (`need`, `master` = master-loot assignment, or empty), rollValue, gear (`<classID>.<subclassID>.<SLOT>`, e.g. `2.4.WEAPON` = one-handed mace), stats (`STR12,STA20,ARM180,DODGE1%`: base stats from GetItemStats, then the English "Equip:" effects; trailing entries are dropped first when the payload is too long) | stats, item |
 | `S` | skill | skill, rank | skill |
 | `V` | level | zone | zone |
 | `R` | reputation | faction, standing (1..8) | faction |
 | `D` | death | zone, subzone, killer, killerClass + killerLevel (players only), pvp (`1` = killed by a player / in a battleground), deathNo, pvpDeathNo, session (deaths this session), line (`<pool>:<index>` in Data/DeathLines.lua; the companion renders the text) | subzone, killer, zone |
-| `K` | dungeon | encounterId, encounter, instance, bosses, duration, shotSeq | instance, encounter |
-| `B` | bg | bg, result (`win`/`loss`/`draw`), duration (s), kb, hk, deaths, honor | bg |
+| `K` | dungeon | encounterId, encounter, instance, bosses, duration, shotSeq, group (group members, `, `-separated) | instance, group, encounter |
+| `B` | bg | bg, result (`win`/`loss`/`draw`), duration (s), kb, hk, deaths, honor, group | group, bg |
 | `G` | legacy | achievementId, text, group, llvl (legacy level now), lup (levels gained with it) | group, text |
-| `E` | rare | npcId, classification, mobLevel, npc, zone, subzone | subzone, zone, npc |
-| `Q` | equip | itemId, quality, slot, item, gear, stats | item |
-| `W` | weekly | itemId, quality, item, value (vendor sell price in copper), more (other loot of the satchel) | more, item |
+| `E` | rare | npcId, classification, mobLevel, npc, zone, subzone, group | subzone, group, zone, npc |
+| `Q` | equip | itemId, quality, slot, item, gear, stats | stats, item |
+| `W` | weekly | itemId, quality, item, value (vendor sell price in copper), more (other loot of the satchel) | item |
 | `Y` | buy | itemId, quality, item, count, cost (`0:123450,1792:4000,3469:225` = amount per currency id, 0 = money in copper), gear, stats, rep (`Faction~Standing`), items (`name~gear~quality; ...`, whole entries dropped from the end first) | items, stats, item |
 | `P` | recipe | itemId, quality, item, learned | learned, item |
 | `U` | quest | sub (attunement/tier05/epic/dungeon/allowlist), questId, itemId, quality, stage, item, extra, quest | quest, extra, item |

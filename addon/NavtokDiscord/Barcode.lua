@@ -19,7 +19,8 @@ B.TYPE_CODES = {
   pvp = "H", buy = "Y", weekly = "W",
 }
 
--- Type specific payload fields, in order. Shared with the companion (internal/event/payload.go).
+-- Type specific payload fields, in order. Shared with the companion (companion/internal/event/event.go;
+-- event_parity_test.go checks that both lists and docs/barcode.md agree).
 B.FIELDS = {
   loot       = { "itemId", "quality", "count", "item", "roll", "rollValue", "gear", "stats", "more" },
   skill      = { "skill", "rank", "more" },
