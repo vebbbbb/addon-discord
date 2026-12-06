@@ -257,3 +257,10 @@ Results here:
 * BAG_UPDATE_DELAYED (every loot) and SKILL_LINES_CHANGED (every skill-up) scans are debounced (1 s).
 * The companion runs at below-normal priority, so decoding a screenshot never competes with the game.
 * `/navtok perf`: the client's own add-on profiler numbers for NAVTOK plus the busiest events.
+* Barcode drawing: the 1599 modules are positioned once and afterwards only shown/hidden when they differ
+  from the last barcode (about 850 widget calls per screenshot instead of about 3700).
+* Rare kills: one API call (UnitClassification) decides for every nameplate / mouseover unit; the
+  NAME_PLATE_UNIT_REMOVED handler is gone.
+* Measured (Linux, 4000 screenshots in the folder): companion idle 0% CPU and 14 MB; one screenshot costs about
+  80-100 ms CPU and a peak of 17.6 MB. Addon handlers in the stub world: 1-3 microseconds per event with
+  no garbage for the busiest ones (the real cost is the client API calls behind them: see `/navtok perf`).

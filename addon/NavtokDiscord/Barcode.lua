@@ -263,23 +263,31 @@ function B.Show(grid)
   local corner = s.position or "TOPRIGHT"
   frame:SetPoint(corner, WorldFrame or UIParent, corner, 0, 0)
   pixelSnap(bg)
+  -- Every module has a fixed place: it is positioned once (again only when the module size changes) and
+  -- afterwards only shown or hidden when its state differs from the last barcode. Re-positioning ~800
+  -- textures per screenshot was the biggest cost of a capture.
   for r = 0, R - 1 do
     for c = 0, C - 1 do
       local i = r * C + c + 1
       local tex = modules[i]
-      if grid[i] == 1 then
+      local black = grid[i] == 1
+      if black then
         if not tex then
           tex = frame:CreateTexture(nil, "ARTWORK")
           tex:SetColorTexture(0, 0, 0, 1)
           pixelSnap(tex)
           modules[i] = tex
         end
-        tex:ClearAllPoints()
-        tex:SetSize(px, px)
-        tex:SetPoint("TOPLEFT", frame, "TOPLEFT", (Q + c) * px, -(Q + r) * px)
-        tex:Show()
-      elseif tex then
+        if tex.placedPx ~= px then
+          tex:ClearAllPoints()
+          tex:SetSize(px, px)
+          tex:SetPoint("TOPLEFT", frame, "TOPLEFT", (Q + c) * px, -(Q + r) * px)
+          tex.placedPx = px
+        end
+        if not tex.on then tex:Show() tex.on = true end
+      elseif tex and tex.on then
         tex:Hide()
+        tex.on = false
       end
     end
   end

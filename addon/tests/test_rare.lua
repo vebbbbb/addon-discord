@@ -35,7 +35,7 @@ end)
 H.test("rare: nameplate / mouseover units count too", function()
   local ns = H.Boot()
   W.units.nameplate3 = rare({ dead = true })
-  W.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate3")
+  W.Fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
   H.eq(#H.EventsOfType(ns, "rare"), 1)
 end)
 

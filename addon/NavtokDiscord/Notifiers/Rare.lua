@@ -24,9 +24,10 @@ local function npcIdOf(guid)
 end
 
 function N:Remember(unit)
-  if not UnitExists or not UnitExists(unit) or UnitIsPlayer(unit) then return end
+  -- one API call decides for almost every unit (a normal mob): the other checks only for a rare
   local c = UnitClassification and UnitClassification(unit)
   if not c or not classes()[c] then return end
+  if not UnitExists or not UnitExists(unit) or UnitIsPlayer(unit) then return end
   local guid = UnitGUID and UnitGUID(unit)
   if not guid then return end
   local s = self.seen[guid] or {}
@@ -111,7 +112,6 @@ function N:Init()
   ns.OnUnit("UNIT_HEALTH", onUnit, "target", "mouseover")
   ns.OnUnit("UNIT_FLAGS", onUnit, "target", "mouseover")
   ns.On("NAME_PLATE_UNIT_ADDED", onUnit)
-  ns.On("NAME_PLATE_UNIT_REMOVED", onUnit)
   ns.On("CHAT_MSG_COMBAT_XP_GAIN", function(_, msg) N:OnXP(msg or "") end)
 end
 

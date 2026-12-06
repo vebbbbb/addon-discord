@@ -76,3 +76,23 @@ H.test("barcode: pixel-perfect drawing uses physical height", function()
   ns.Barcode.Hide()
   H.ok(not f:IsShown())
 end)
+
+H.test("barcode: drawing the next barcode only re-positions what has to change", function()
+  local ns = H.Boot()
+  local B = ns.Barcode
+  local grid = B.GridForEvent(FIXTURE_EVENT)
+  B.Show(grid)
+  local black
+  for i = 1, #grid do if grid[i] == 1 then black = i break end end
+  local tex = _G.NavtokDiscordBarcode.textures[2] -- [1] is the white background
+  local points = tex.points
+  B.Hide()
+  B.Show(grid) -- the same barcode again
+  H.ok(tex.points == points, "a module that stays where it is is not positioned again")
+  H.ok(black ~= nil)
+  -- another module size: everything is positioned again
+  ns.settings.blockSize = 8
+  B.Show(grid)
+  H.ok(tex.points ~= points, "re-positioned for the new size")
+  H.eq(tex.w, 8)
+end)
