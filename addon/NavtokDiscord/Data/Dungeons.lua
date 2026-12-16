@@ -63,11 +63,20 @@ end
 ns.Data.Dungeons = { list = list, byId = byId, byName = byName, build = "1.60.1.71139" }
 
 -- Returns the table entry for a finished encounter, or nil if it is not a final boss.
--- Matching is by id; the (English) name is only a fallback for ids missing from this table.
-function ns.Data.FindFinalBoss(encounterID, encounterName)
+-- Matching is by id; the (English) name is only a fallback for ids missing from this table, and
+-- only inside the same instance: Scarlet Enclave has a "Balnazzar" too, which is not Stratholme's.
+function ns.Data.FindFinalBoss(encounterID, encounterName, instanceName)
   if encounterID and byId[encounterID] then return byId[encounterID] end
-  if type(encounterName) == "string" then return byName[encounterName:lower()] end
-  return nil
+  if type(encounterName) ~= "string" then return nil end
+  local e = byName[encounterName:lower()]
+  if not e then return nil end
+  if type(instanceName) == "string" and instanceName ~= "" then
+    -- "Stratholme" matches "Stratholme: Live", "Dire Maul" matches "Dire Maul: East"
+    local base = e.instance:lower():match("^([^:]+)") or ""
+    local here = instanceName:lower()
+    if here:sub(1, #base) ~= base and base:sub(1, #here) ~= here then return nil end
+  end
+  return e
 end
 
 -- Current-tier raids (MAINTAINED BY HAND): EVERY boss kill posts once for the group, with the raid's

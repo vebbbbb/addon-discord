@@ -218,3 +218,14 @@ H.test("raid progress: The Barrow Deeps counts to 9; Scarlet Enclave is a normal
   W.Fire("ENCOUNTER_END", 3185, "Balnazzar", 0, 25, 1)
   H.contains(H.EventsOfType(ns, "dungeon")[2].raw, '"candidate":true')
 end)
+
+H.test("final boss by name only inside its own instance", function()
+  local ns = H.Boot()
+  local F = ns.Data.FindFinalBoss
+  H.eq(F(99999, "Balnazzar", "Scarlet Enclave"), nil)
+  H.eq(F(99999, "Balnazzar", "Stratholme").instance, "Stratholme: Live")
+  H.eq(F(99999, "Edwin VanCleef", "The Deadmines"), nil) -- different spelling: id decides
+  H.eq(F(99999, "Edwin VanCleef", "Deadmines").instance, "Deadmines")
+  H.eq(F(99999, "Edwin VanCleef").instance, "Deadmines") -- instance unknown: name alone
+  H.eq(F(2747, "anything", "anywhere").instance, "Deadmines")
+end)

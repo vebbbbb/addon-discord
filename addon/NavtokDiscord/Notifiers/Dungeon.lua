@@ -206,7 +206,7 @@ function N:Handle(encounterID, encounterName, _difficultyID, _groupSize, success
   self:Zone()
   local run = self:Run()
   local id = tonumber(encounterID)
-  local entry = ns.Data.FindFinalBoss(id, encounterName)
+  local entry = ns.Data.FindFinalBoss(id, encounterName, run and run.instance)
   if run then
     run.bosses = run.bosses + 1
     run.lastAt = time()
