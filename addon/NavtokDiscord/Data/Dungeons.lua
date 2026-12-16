@@ -78,7 +78,6 @@ local progress = {
   { map = 2981, instance = "Hyjal Summit", bosses = { 3337, 3338, 3339, 3340, 3341, 3342, 3343, 3344, 3345, 3346,
     3347, 3348, 3349 } },
   { map = 3052, instance = "The Barrow Deeps", bosses = { 3491, 3483, 3484, 3489, 3486, 3485, 3487, 3490, 3488 } },
-  { map = 2856, instance = "Scarlet Enclave", bosses = { 3185, 3187, 3196, 3186, 3197, 3188, 3190, 3189 } },
 }
 local progressByMap, progressByBoss = {}, {}
 for _, r in ipairs(progress) do

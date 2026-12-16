@@ -365,8 +365,8 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
       are skipped (IsInInstance pvp). `/navtok probe`, then enter AV/WSG/AB: the log shows IsInInstance,
       GetInstanceInfo (8th value = instance id, assumed 30/489/529), C_PvP.IsBattleground, UnitInBattleground and
       "NAVTOK InBattleground -> true". A death inside a battleground must not post.
-- [ ] Current-tier raid progress (Hyjal Summit, The Barrow Deeps, Scarlet Enclave): every boss kill posts once for
+- [ ] Current-tier raid progress (Hyjal Summit, The Barrow Deeps): every boss kill posts once for
       the raid as "Defeated X - N/13 bosses in Hyjal Summit". Check that N matches the raid lockout: inside the
       raid `/run print(GetInstanceLockTimeRemaining())` prints time left, extending, total, completed, and
       `/run print(GetInstanceLockTimeRemainingEncounter(1))` a boss name + killed flag. The boss names there must
-      be the ENCOUNTER_END names (else N may lag by one). Map ids 2981 / 3052 / 2856 from build 1.60.2.71347.
+      be the ENCOUNTER_END names (else N may lag by one). Map ids 2981 / 3052 from build 1.60.2.71347.
