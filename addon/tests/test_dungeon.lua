@@ -154,3 +154,54 @@ H.test("dungeon: the same dungeon days later is a new run, not the old one conti
   enter("Deadmines", "party", 36)
   H.eq(ns.char.run.bosses, 0, "fresh run")
 end)
+
+-- Current-tier raids: every boss is one post with the progress, never a question on leaving.
+H.test("raid progress: every Hyjal Summit boss posts N/13, no candidates, no popup", function()
+  local ns = H.Boot()
+  enter("Hyjal Summit", "raid", 2981)
+  kills({ { 3337, "Bandalar, Summit Guardian" }, { 3338, "Old Gloomlurker" }, { 3339, "Time-Lost Battalion" } })
+  local ev = H.EventsOfType(ns, "dungeon")
+  H.eq(#ev, 3)
+  for i, e in ipairs(ev) do
+    H.ok(not e.raw:find('"candidate"'), "a real post")
+    H.contains(e.raw, '"bosses":' .. i)
+    H.contains(e.raw, '"total":13')
+    H.contains(e.raw, '"instance":"Hyjal Summit"')
+  end
+  H.contains(ev[3].raw, '"encounter":"Time-Lost Battalion"')
+  enter(nil)
+  H.eq(#W.popups, 0, "no 'did you complete' for a progress raid")
+end)
+
+H.test("raid progress: the lockout counts bosses killed before you joined", function()
+  local ns = H.Boot()
+  local bosses = {}
+  for i = 1, 13 do bosses[i] = { "Boss" .. i, i <= 4 } end
+  bosses[6][1] = "Priestess of the Eclipse"
+  W.lock = { done = 4, bosses = bosses }
+  enter("Hyjal Summit", "raid", 2981)
+  -- the lockout has not caught up yet: the boss is not flagged killed -> 4 + 1
+  W.Fire("ENCOUNTER_END", 3341, "Priestess of the Eclipse", 0, 25, 1)
+  H.contains(H.EventsOfType(ns, "dungeon")[1].raw, '"bosses":5')
+  W.Advance(60)
+  -- the lockout already counts the boss that just died
+  bosses[7] = { "The Restoration of Ala'ro", true }
+  W.lock.done = 6
+  bosses[6][2] = true
+  W.Fire("ENCOUNTER_END", 3342, "The Restoration of Ala'ro", 0, 25, 1)
+  local ev = H.EventsOfType(ns, "dungeon")
+  H.contains(ev[2].raw, '"bosses":6')
+  H.contains(ev[2].raw, '"total":13')
+end)
+
+H.test("raid progress: switched off with /navtok off raidboss; other raids unchanged", function()
+  local ns = H.Boot()
+  ns.settings.enabled.raidboss = false
+  enter("Hyjal Summit", "raid", 2981)
+  W.Fire("ENCOUNTER_END", 3337, "Bandalar, Summit Guardian", 0, 25, 1)
+  H.eq(#H.EventsOfType(ns, "dungeon"), 0)
+  ns.settings.enabled.raidboss = nil
+  enter("Molten Core", "raid", 409)
+  W.Fire("ENCOUNTER_END", 663, "Lucifron", 0, 40, 1)
+  H.contains(H.EventsOfType(ns, "dungeon")[1].raw, '"candidate":true')
+end)

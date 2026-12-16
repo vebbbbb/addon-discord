@@ -22,6 +22,7 @@ function W.Reset()
   W.achievements = {}             -- id -> localized name
   W.achievementCategory = {}      -- id -> category id
   W.categories = {}               -- category id -> { title, parent }
+  W.lock = nil                    -- raid lockout: { done = n, bosses = { { name, killed } } }
   W.instance = nil                -- { name, type ("party"/"raid"), mapId }
   W.popups = {}                   -- question frame shown: { which, arg1 }
   W.quest = nil                   -- { id, title, rewards = {links}, choices = {links}, spell, tagID, tagName }
@@ -247,6 +248,15 @@ function GetInstanceInfo()
   local i = W.instance
   if not i then return GetRealZoneText(), "none", 0, "", 0, 0, false, 0 end
   return i.name, i.type, 1, "Normal", 5, 0, false, i.mapId
+end
+function GetInstanceLockTimeRemaining()
+  local l = W.lock
+  if not l then return 0, false, 0, 0 end
+  return 3600, false, #l.bosses, l.done
+end
+function GetInstanceLockTimeRemainingEncounter(i)
+  local b = W.lock and W.lock.bosses[i]
+  if b then return b[1], "", b[2] and true or false, false end
 end
 function UnitIsDeadOrGhost(unit) return unit == "player" and W.player.dead or false end
 -- NAVTOK's own question frame (NavtokDiscordAsk): showing it is recorded in W.popups, hiding a

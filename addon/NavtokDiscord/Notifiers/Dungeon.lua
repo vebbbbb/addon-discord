@@ -4,6 +4,8 @@
 --    not post it.
 --  * Leaving the instance ALIVE after killing bosses but not the final one -> an in-game popup asks
 --    whether the dungeon is complete. Yes posts a summary with the last boss screenshot (shotSeq).
+--  * Current-tier raids (Data/Dungeons.lua ProgressRaids): every boss kill posts once for the group
+--    with the raid's progress ("4/13"), from the raid lockout when the client has one; no question.
 --  * Leaving dead or as a ghost (wipe, corpse run) never asks: the run stays open and continues when
 --    you run back in. `/navtok done` asks for a run that was left that way.
 -- The run lives in SavedVariables (survives /reload and relog).
@@ -21,7 +23,8 @@ local function where()
     if type(name) ~= "string" or name == "" then
       name = GetRealZoneText and GetRealZoneText() or ""
     end
-    return { map = tostring(mapId or name), instance = name, kind = itype == "raid" and "raid" or "dungeon" }
+    return { map = tostring(mapId or name), mapId = tonumber(mapId), instance = name,
+      kind = itype == "raid" and "raid" or "dungeon" }
   end
 end
 
@@ -50,7 +53,7 @@ end
 
 -- Asks "was <instance> complete?" for a run left without its final boss.
 function N:Ask(run)
-  if not run or run.done or run.posted or (run.bosses or 0) == 0 or not run.lastSeq then return end
+  if not run or run.progress or run.done or run.posted or (run.bosses or 0) == 0 or not run.lastSeq then return end
   if not ns.IsEnabled("dungeon") then return end
   if ns.Group.IsDone(summaryKey(run), N.SUMMARY_TTL) then return end -- a group member already posted
   if InCombatLockdown and InCombatLockdown() then
@@ -149,8 +152,53 @@ function N:Zone()
     ns.char.run = nil -- a different instance: the old run is dropped silently
   end
   if here then
-    ns.char.run = { map = here.map, instance = here.instance, kind = here.kind, start = time(), bosses = 0 }
+    ns.char.run = { map = here.map, mapId = here.mapId, instance = here.instance, kind = here.kind, start = time(),
+      bosses = 0 }
   end
+end
+
+-- Raid progress after a kill: killed, total. The raid lockout knows the whole lockout (also bosses
+-- killed before you joined); the run's own kills are the fallback when the client has no lockout.
+-- The lockout may not count the boss that just died yet: its isKilled flag tells.
+function N:Progress(raid, run, encounterName)
+  local own = 0
+  for _ in pairs(run and run.killed or {}) do own = own + 1 end
+  local total, killed = raid.total, own
+  if GetInstanceLockTimeRemaining then
+    local ok, _, _, lockTotal, lockDone = pcall(GetInstanceLockTimeRemaining)
+    lockTotal, lockDone = ok and tonumber(lockTotal) or 0, ok and tonumber(lockDone) or 0
+    if lockTotal > 0 then
+      total = lockTotal
+      local found, counted = false, false
+      if GetInstanceLockTimeRemainingEncounter and encounterName then
+        for i = 1, lockTotal do
+          local ok2, name, _, isKilled = pcall(GetInstanceLockTimeRemainingEncounter, i)
+          if ok2 and name == encounterName then found, counted = true, isKilled and true or false break end
+        end
+      end
+      if found and not counted then lockDone = lockDone + 1 end
+      killed = math.max(lockDone, own)
+    end
+  end
+  return math.min(math.max(killed, 1), total), total
+end
+
+function N:RaidKill(raid, run, id, encounterName)
+  if run then
+    run.progress = true -- every kill is posted: never ask "did you complete" for this run
+    run.killed = run.killed or {}
+    run.killed[tostring(id or encounterName)] = true
+  end
+  local start = run and run.start
+  ns.Group.Share("K:" .. tostring(id or encounterName), function()
+    -- counted when the post is made (in a group 1.5 s later): the lockout has caught up by then
+    local killed, total = N:Progress(raid, run, encounterName)
+    if run and killed >= total then run.done = true end
+    ns.Emit("dungeon", {
+      encounterId = id, encounter = encounterName, instance = raid.instance, bosses = killed, total = total,
+      duration = start and (time() - start) or nil, group = ns.Group.MembersText(),
+    }, { delay = N.DELAY, priority = true, kind = "raidboss" })
+  end, "raidboss")
 end
 
 function N:Handle(encounterID, encounterName, _difficultyID, _groupSize, success)
@@ -163,6 +211,8 @@ function N:Handle(encounterID, encounterName, _difficultyID, _groupSize, success
     run.bosses = run.bosses + 1
     run.lastAt = time()
   end
+  local raid = ns.Data.FindProgressRaid(run and run.mapId, id)
+  if raid then return self:RaidKill(raid, run, id, encounterName) end
   if entry then
     if run then run.done = true end
     local data = {

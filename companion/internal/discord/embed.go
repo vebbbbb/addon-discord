@@ -452,6 +452,8 @@ func SearchTag(e *event.Event) string {
 		return "master loot"
 	case e.Type == "equip":
 		return "boe equip"
+	case e.Type == "dungeon" && e.Get("total") != "":
+		return "raid boss"
 	case e.Type == "buy":
 		return "bought"
 	case e.Type == "weekly":
@@ -678,6 +680,17 @@ func Build(e *event.Event, o Options) Message {
 	case "dungeon":
 		boss, inst := e.Get("encounter"), e.Get("instance")
 		n := e.Int("bosses")
+		if total := e.Int("total"); total > 0 { // current-tier raid: one post per boss with the progress
+			if n >= total {
+				em.Title = fmt.Sprintf("%s cleared! (%d/%d)", inst, n, total)
+				em.Description = "Last boss: **" + mdEscape(boss) + "**"
+			} else {
+				em.Title = "Defeated " + boss
+				em.Description = fmt.Sprintf("**%d/%d** bosses in %s", n, total, mdEscape(inst))
+			}
+			em.Color = colorDungeon
+			break
+		}
 		if e.Get("shotSeq") != "" { // summary when leaving an instance without a known final boss
 			em.Title = fmt.Sprintf("%d boss", n)
 			if n != 1 {

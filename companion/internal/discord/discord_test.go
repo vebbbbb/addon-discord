@@ -636,3 +636,22 @@ func TestMasterLootPost(t *testing.T) {
 		t.Fatalf("%q / %q / %q", m.Embeds[0].Title, m.Embeds[0].Description, m.Content)
 	}
 }
+
+func TestRaidProgressEmbed(t *testing.T) {
+	e := ev("dungeon", map[string]string{"encounterId": "3340", "encounter": "Sylvestris and Stormwraith",
+		"instance": "Hyjal Summit", "bosses": "4", "total": "13", "group": "Kjell, Rune, Veb"})
+	m := Build(e, Options{})
+	em := m.Embeds[0]
+	if em.Title != "Defeated Sylvestris and Stormwraith" || em.Description != "**4/13** bosses in Hyjal Summit" {
+		t.Fatalf("%q %q", em.Title, em.Description)
+	}
+	if em.Author.Name != "Kjell, Rune, Veb" || SearchTag(e) != "raid boss" {
+		t.Fatalf("author %q tag %q", em.Author.Name, SearchTag(e))
+	}
+	e.Data["bosses"] = "13"
+	e.Data["encounter"] = "The Wild King"
+	em = Build(e, Options{}).Embeds[0]
+	if em.Title != "Hyjal Summit cleared! (13/13)" || em.Description != "Last boss: **The Wild King**" {
+		t.Fatalf("%q %q", em.Title, em.Description)
+	}
+}

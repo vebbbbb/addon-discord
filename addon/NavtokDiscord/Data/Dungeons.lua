@@ -69,3 +69,26 @@ function ns.Data.FindFinalBoss(encounterID, encounterName)
   if type(encounterName) == "string" then return byName[encounterName:lower()] end
   return nil
 end
+
+-- Current-tier raids (MAINTAINED BY HAND): EVERY boss kill posts once for the group, with the raid's
+-- progress ("4/13 bosses in Hyjal Summit"), and no "did you complete" question when you leave.
+-- map = instance id (8th value of GetInstanceInfo), bosses = encounter ids (gen_data.py --encounters,
+-- build 1.60.2.71347). To add a raid: one line here, then tag a release.
+local progress = {
+  { map = 2981, instance = "Hyjal Summit", bosses = { 3337, 3338, 3339, 3340, 3341, 3342, 3343, 3344, 3345, 3346,
+    3347, 3348, 3349 } },
+  { map = 3052, instance = "The Barrow Deeps", bosses = { 3491, 3483, 3484, 3489, 3486, 3485, 3487, 3490, 3488 } },
+  { map = 2856, instance = "Scarlet Enclave", bosses = { 3185, 3187, 3196, 3186, 3197, 3188, 3190, 3189 } },
+}
+local progressByMap, progressByBoss = {}, {}
+for _, r in ipairs(progress) do
+  r.total = #r.bosses
+  progressByMap[r.map] = r
+  for _, id in ipairs(r.bosses) do progressByBoss[id] = r end
+end
+ns.Data.ProgressRaids = { list = progress, byMap = progressByMap, byBoss = progressByBoss }
+
+-- The current-tier raid of an instance id or of a boss encounter id, or nil.
+function ns.Data.FindProgressRaid(mapId, encounterID)
+  return progressByMap[tonumber(mapId) or -1] or progressByBoss[tonumber(encounterID) or -1]
+end
