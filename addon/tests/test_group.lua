@@ -89,7 +89,9 @@ H.test("group: a member who switched the kind off does not claim (the others wou
   W.sent = {}
   W.Fire("ENCOUNTER_END", 2747, "Edwin VanCleef", 0, 5, 1)
   W.Advance(2)
-  H.eq(#W.sent, 0, "no claim message sent")
+  local claims = 0
+  for _, m in ipairs(W.sent) do if m[2]:find("^C\t") then claims = claims + 1 end end
+  H.eq(claims, 0, "no claim message sent")
   H.eq(#H.EventsOfType(ns, "dungeon"), 0)
 end)
 
@@ -100,4 +102,79 @@ H.test("group: a pvp kill is not shared or collected while the pvp kind is off",
   ns.notifiers.pvp:OwnKill("Gankster")
   H.eq(#W.sent, 0, "no H message")
   H.ok(ns.notifiers.pvp.fight == nil or next(ns.notifiers.pvp.fight.victims) == nil, "no fight recorded")
+end)
+
+-- Five members each posted the same Overlord Wyrmthalak kill: the claims were sent at ENCOUNTER_END while
+-- the client refused addon messages (chat messaging lockdown) and nobody checked the result.
+H.test("group: during a messaging lockdown the claim waits, the kill screenshot is taken at once", function()
+  local ns = H.Boot({ setup = function(w) w.party = { "Kjell", "Zed" } end })
+  enter("Lower Blackrock Spire", "party", 229)
+  W.lockdown = true
+  W.sent = {}
+  W.Fire("ENCOUNTER_END", 275, "Overlord Wyrmthalak", 0, 5, 1)
+  W.Advance(5)
+  local ev = H.EventsOfType(ns, "dungeon")
+  H.eq(#ev, 1, "only the kill screenshot so far")
+  H.contains(ev[1].raw, '"candidate":true')
+  H.eq(#W.sent, 0, "nothing could be sent")
+  W.lockdown = false
+  W.AddonMsg("Kjell", "C\tK:275") -- Kjell's claim, once messages work again
+  W.Advance(1.1)
+  local claimed = false
+  for _, m in ipairs(W.sent) do if m[2] == "C\tK:275" then claimed = true end end
+  H.ok(claimed, "our claim went out after the lockdown")
+  W.Advance(5)
+  H.eq(#H.EventsOfType(ns, "dungeon"), 1, "Kjell posts, we do not")
+end)
+
+H.test("group: after a lockdown the winner posts with the kill screenshot and tells the group", function()
+  local ns = H.Boot({ setup = function(w) w.party = { "Zed" } end })
+  enter("Lower Blackrock Spire", "party", 229)
+  W.lockdown = true
+  W.Fire("ENCOUNTER_END", 275, "Overlord Wyrmthalak", 0, 5, 1)
+  W.Advance(3)
+  W.lockdown = false
+  W.AddonMsg("Zed", "C\tK:275")
+  W.Advance(6)
+  local ev = H.EventsOfType(ns, "dungeon")
+  H.eq(#ev, 2)
+  local candSeq = ev[1].raw:match('"seq":(%d+)')
+  H.ok(not ev[2].raw:find('"candidate"'))
+  H.contains(ev[2].raw, '"shotSeq":' .. candSeq)
+  H.contains(ev[2].raw, '"encounterId":275')
+  local done = false
+  for _, m in ipairs(W.sent) do if m[2] == "D\tK:275" then done = true end end
+  H.ok(done, "the group is told it was posted")
+end)
+
+H.test("group: a member whose claim was late skips the post when told it was posted", function()
+  local ns = H.Boot({ setup = function(w) w.party = { "Zed" } end })
+  enter("Lower Blackrock Spire", "party", 229)
+  W.lockdown = true
+  W.Fire("ENCOUNTER_END", 275, "Overlord Wyrmthalak", 0, 5, 1)
+  W.Advance(3)
+  W.AddonMsg("Zed", "D\tK:275") -- Zed (after us alphabetically, but his messages got through first) posted
+  W.lockdown = false
+  W.Advance(10)
+  H.eq(#H.EventsOfType(ns, "dungeon"), 1, "only our kept screenshot, no second post")
+end)
+
+H.test("group: messages blocked for good - known NAVTOK members decide without them", function()
+  local ns = H.Boot({ setup = function(w) w.party = { "Kjell", "Zed" } end })
+  W.AddonMsg("Kjell", "V\t") -- Kjell runs NAVTOK (heard when the group formed)
+  enter("Lower Blackrock Spire", "party", 229)
+  W.lockdown = true
+  W.Fire("ENCOUNTER_END", 275, "Overlord Wyrmthalak", 0, 5, 1)
+  for _ = 1, 100 do W.Advance(1) end
+  H.eq(#H.EventsOfType(ns, "dungeon"), 1, "Kjell is first: we keep only the screenshot")
+
+  local ns2 = H.Boot({ setup = function(w) w.party = { "Zed" } end })
+  W.AddonMsg("Zed", "V\t")
+  enter("Lower Blackrock Spire", "party", 229)
+  W.lockdown = true
+  W.Fire("ENCOUNTER_END", 275, "Overlord Wyrmthalak", 0, 5, 1)
+  for _ = 1, 100 do W.Advance(1) end
+  local ev = H.EventsOfType(ns2, "dungeon")
+  H.eq(#ev, 2, "we are first among the known NAVTOK members: we post")
+  H.contains(ev[2].raw, '"shotSeq"')
 end)

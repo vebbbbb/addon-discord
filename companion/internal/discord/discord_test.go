@@ -655,3 +655,14 @@ func TestRaidProgressEmbed(t *testing.T) {
 		t.Fatalf("%q %q", em.Title, em.Description)
 	}
 }
+
+// A final boss post that waited for the group (messaging lockdown) carries shotSeq for its
+// screenshot; it must still read as a kill, not as a "bosses defeated" summary.
+func TestFinalBossWithShotSeqIsNotASummary(t *testing.T) {
+	e := ev("dungeon", map[string]string{"encounterId": "275", "encounter": "Overlord Wyrmthalak",
+		"instance": "Lower Blackrock Spire", "bosses": "13", "duration": "5580", "shotSeq": "41"})
+	em := Build(e, Options{}).Embeds[0]
+	if em.Title != "Defeated Overlord Wyrmthalak - Lower Blackrock Spire" || em.Description != "Cleared!" {
+		t.Fatalf("%q %q", em.Title, em.Description)
+	}
+}

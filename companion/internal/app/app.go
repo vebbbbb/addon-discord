@@ -207,9 +207,11 @@ func (a *App) HandlePayload(p []byte, src event.Source, s *shot) {
 	var jpg []byte
 	candPath := ""
 	if e.Get("shotSeq") != "" {
-		// summary post: use the screenshot of the last boss kill, not the one taken on leaving
-		jpg, candPath = a.candidateImage(e, nil)
-		s = nil
+		// summary post: use the screenshot of the last boss kill, not the one taken on leaving;
+		// a post that waited for the group uses the one taken at the kill
+		if jpg, candPath = a.candidateImage(e, nil); jpg != nil {
+			s = nil
+		}
 	}
 	if s != nil {
 		jpg, _, err = imageproc.Process(s.img, s.rect, a.Cfg.BarcodeRemoval, a.Cfg.MaxImageWidth, a.Cfg.JPEGQuality)

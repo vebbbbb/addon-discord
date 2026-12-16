@@ -691,7 +691,9 @@ func Build(e *event.Event, o Options) Message {
 			em.Color = colorDungeon
 			break
 		}
-		if e.Get("shotSeq") != "" { // summary when leaving an instance without a known final boss
+		// summary when leaving an instance without a known final boss (no encounterId); a boss post
+		// with shotSeq only points to its kill screenshot (taken while the group was deciding)
+		if e.Get("shotSeq") != "" && e.Get("encounterId") == "" {
 			em.Title = fmt.Sprintf("%d boss", n)
 			if n != 1 {
 				em.Title += "es"

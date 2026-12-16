@@ -159,7 +159,13 @@ because Discord search indexes message text, not embeds.
 
 Group coordination (`Group.lua`, prefix "NAVTOK", PARTY/RAID/BATTLEGROUND): `ns.Group.Share(key, fn)`
 claims `key` ("K:<encounter>", "E:<guid>", "B:<bg key>"); after 1.5 s only the alphabetically first
-claimant runs fn (solo: immediately). `ns.Group.Done("S:<map>")` tells the group a dungeon summary
+claimant runs fn (solo: immediately). A claim counts only once the client accepted it: in a chat
+messaging lockdown (`C_ChatInfo.InChatMessagingLockdown()`, SendAddonMessage result 11, e.g. at
+ENCOUNTER_END in combat) Share takes the screenshot at once (`snapshot` -> candidate, `shotSeq`),
+retries the claim every second and decides `LATE_WINDOW` (3 s) after it went out; the poster sends
+"D <key>" so later claimants skip it; after `LOCK_WAIT` (90 s) blocked it decides among the group
+members known to run NAVTOK ("V" hello on roster change). Dungeon embeds are summaries only when
+`shotSeq` is set and `encounterId` is not. `ns.Group.Done("S:<map>")` tells the group a dungeon summary
 was posted (their popup closes). World PvP kills are shared as "H <victim>". Deaths never use it.
 Death posts carry `deathNo` / `pvpDeathNo` on every 50th death (statistics 60 / 1501, seeded at login).
 Session deaths: `char.session.deaths` (new session only on a real login after >30 min offline,

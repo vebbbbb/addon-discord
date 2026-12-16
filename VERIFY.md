@@ -372,3 +372,7 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
       be the ENCOUNTER_END names (else N may lag by one). Map ids 2981 / 3052 from build 1.60.2.71347.
       The Barrow Deeps: the guides say 8 bosses, the client has 9 - Chillhowl (3491) is counted as optional;
       check what GetInstanceLockTimeRemaining() reports as total there.
+- [ ] Group posts after a boss kill (5 posts for one Overlord Wyrmthalak kill came from addon messages refused in
+      the chat messaging lockdown): `/run print(C_ChatInfo.InChatMessagingLockdown())` right after a boss dies
+      (true = locked) and a minute later. One post per group should arrive, a few seconds after combat ends,
+      with the screenshot from the kill.

@@ -31,6 +31,7 @@ function W.Reset()
   W.party = {}                    -- names of party1..4
   W.raidSize = 0
   W.sent = {}
+  W.lockdown = false              -- C_ChatInfo.InChatMessagingLockdown(): sends return 11
   W.inCombat = false                     -- addon messages sent: { prefix, msg, channel }
   W.stats = {}                    -- GetStatistic(id) values
   W.pvpRank = 0
@@ -301,7 +302,12 @@ function GetNumGroupMembers() return W.raidSize > 0 and W.raidSize or (#W.party 
 function Ambiguate(name) return (name:gsub("%-.*$", "")) end
 C_ChatInfo = {
   RegisterAddonMessagePrefix = function() return true end,
-  SendAddonMessage = function(prefix, msg, channel) W.sent[#W.sent + 1] = { prefix, msg, channel } end,
+  SendAddonMessage = function(prefix, msg, channel)
+    if W.lockdown then return 11 end -- Enum.SendAddonMessageResult.AddOnMessageLockdown
+    W.sent[#W.sent + 1] = { prefix, msg, channel }
+    return 0
+  end,
+  InChatMessagingLockdown = function() return W.lockdown end,
 }
 -- a message from another group member's NAVTOK
 function W.AddonMsg(sender, msg) W.Fire("CHAT_MSG_ADDON", "NAVTOK", msg, "PARTY", sender .. "-Testrealm") end

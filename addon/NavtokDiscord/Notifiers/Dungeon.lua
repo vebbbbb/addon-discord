@@ -185,6 +185,16 @@ function N:Progress(raid, run, encounterName)
   return math.min(math.max(killed, 1), total), total
 end
 
+-- The boss-kill screenshot, taken right away when the group decision has to wait (messaging
+-- lockdown): a candidate the companion keeps; the post made later points to it with shotSeq.
+local function snapshot(id, encounterName, instance)
+  return function()
+    local ev = ns.Emit("dungeon", { encounterId = id, encounter = encounterName, instance = instance },
+      { delay = N.DELAY, priority = true, candidate = true })
+    return ev and ev.seq
+  end
+end
+
 function N:RaidKill(raid, run, id, encounterName)
   if run then
     run.progress = true -- every kill is posted: never ask "did you complete" for this run
@@ -192,15 +202,15 @@ function N:RaidKill(raid, run, id, encounterName)
     run.killed[tostring(id or encounterName)] = true
   end
   local start = run and run.start
-  ns.Group.Share("K:" .. tostring(id or encounterName), function()
+  ns.Group.Share("K:" .. tostring(id or encounterName), function(shotSeq)
     -- counted when the post is made (in a group 1.5 s later): the lockout has caught up by then
     local killed, total = N:Progress(raid, run, encounterName)
     if run and killed >= total then run.done = true end
     ns.Emit("dungeon", {
       encounterId = id, encounter = encounterName, instance = raid.instance, bosses = killed, total = total,
-      duration = start and (time() - start) or nil, group = ns.Group.MembersText(),
+      duration = start and (time() - start) or nil, group = ns.Group.MembersText(), shotSeq = shotSeq,
     }, { delay = N.DELAY, priority = true, kind = "raidboss" })
-  end, "raidboss")
+  end, "raidboss", snapshot(id, encounterName, raid.instance))
 end
 
 function N:Handle(encounterID, encounterName, _difficultyID, _groupSize, success)
@@ -222,10 +232,11 @@ function N:Handle(encounterID, encounterName, _difficultyID, _groupSize, success
       bosses = run and run.bosses or nil, duration = run and (time() - run.start) or nil,
     }
     -- one post per group: the group's NAVTOK addons agree who posts
-    ns.Group.Share("K:" .. tostring(id or encounterName), function()
+    ns.Group.Share("K:" .. tostring(id or encounterName), function(shotSeq)
       data.group = ns.Group.MembersText()
+      data.shotSeq = shotSeq -- the kill screenshot when the post had to wait for the group
       ns.Emit("dungeon", data, { delay = self.DELAY, priority = true })
-    end, "dungeon")
+    end, "dungeon", snapshot(id, data.encounter, entry.instance))
   elseif run and not run.done then
     local ev = ns.Emit("dungeon", { encounterId = id, encounter = encounterName, instance = run.instance },
       { delay = self.DELAY, priority = true, candidate = true })
