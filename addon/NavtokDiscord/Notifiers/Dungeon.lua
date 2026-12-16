@@ -162,7 +162,9 @@ end
 -- The lockout may not count the boss that just died yet: its isKilled flag tells.
 function N:Progress(raid, run, encounterName)
   local own = 0
-  for _ in pairs(run and run.killed or {}) do own = own + 1 end
+  for k in pairs(run and run.killed or {}) do
+    if not raid.optional[tonumber(k) or -1] then own = own + 1 end
+  end
   local total, killed = raid.total, own
   if GetInstanceLockTimeRemaining then
     local ok, _, _, lockTotal, lockDone = pcall(GetInstanceLockTimeRemaining)

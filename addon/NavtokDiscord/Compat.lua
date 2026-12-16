@@ -315,9 +315,10 @@ function A.BagItem(bag, slot)
   end
 end
 
--- Battleground maps (instance ids from GetInstanceInfo): Alterac Valley, Warsong Gulch, Arathi
--- Basin, Eye of the Storm. A fallback only: the other checks normally answer first.
-A.BG_MAPS = { [30] = true, [489] = true, [529] = true, [566] = true }
+-- Battleground maps (instance ids from GetInstanceInfo, checked in Forever's Map table, build
+-- 1.60.2.71347): Alterac Valley, Warsong Gulch, Arathi Basin. A fallback only: the other checks
+-- normally answer first.
+A.BG_MAPS = { [30] = true, [489] = true, [529] = true }
 
 -- true inside a battleground (arena too with withArena). Several signals, because one alone was
 -- not reliable: a death in Alterac Valley was posted although IsInInstance() is checked.

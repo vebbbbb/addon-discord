@@ -64,7 +64,8 @@ ns.Data.Dungeons = { list = list, byId = byId, byName = byName, build = "1.60.1.
 
 -- Returns the table entry for a finished encounter, or nil if it is not a final boss.
 -- Matching is by id; the (English) name is only a fallback for ids missing from this table, and
--- only inside the same instance: Scarlet Enclave has a "Balnazzar" too, which is not Stratholme's.
+-- only inside the same instance: the client data also has a "Balnazzar" in Scarlet Enclave (Season of
+-- Discovery, not in Forever), which must never count as Stratholme's.
 function ns.Data.FindFinalBoss(encounterID, encounterName, instanceName)
   if encounterID and byId[encounterID] then return byId[encounterID] end
   if type(encounterName) ~= "string" then return nil end
@@ -82,15 +83,24 @@ end
 -- Current-tier raids (MAINTAINED BY HAND): EVERY boss kill posts once for the group, with the raid's
 -- progress ("4/13 bosses in Hyjal Summit"), and no "did you complete" question when you leave.
 -- map = instance id (8th value of GetInstanceInfo), bosses = encounter ids (gen_data.py --encounters,
--- build 1.60.2.71347). To add a raid: one line here, then tag a release.
+-- build 1.60.2.71347), optional = encounters that are posted but do not count towards the total.
+-- Forever's first raid tier (live 2026-12-09): Hyjal Summit (20 players, 13 bosses), The Barrow Deeps
+-- (10 players, 8 bosses in the guides; the client also has Chillhowl, listed before the first boss, so it is
+-- treated as optional) and Onyxia's Lair (one boss: posted as a final boss above).
+-- The raid lockout's own count wins whenever the client reports one (Notifiers/Dungeon.lua N:Progress).
 local progress = {
   { map = 2981, instance = "Hyjal Summit", bosses = { 3337, 3338, 3339, 3340, 3341, 3342, 3343, 3344, 3345, 3346,
     3347, 3348, 3349 } },
-  { map = 3052, instance = "The Barrow Deeps", bosses = { 3491, 3483, 3484, 3489, 3486, 3485, 3487, 3490, 3488 } },
+  { map = 3052, instance = "The Barrow Deeps", bosses = { 3491, 3483, 3484, 3489, 3486, 3485, 3487, 3490, 3488 },
+    optional = { [3491] = true } }, -- Chillhowl
 }
 local progressByMap, progressByBoss = {}, {}
 for _, r in ipairs(progress) do
-  r.total = #r.bosses
+  r.optional = r.optional or {}
+  r.total = 0
+  for _, id in ipairs(r.bosses) do
+    if not r.optional[id] then r.total = r.total + 1 end
+  end
   progressByMap[r.map] = r
   for _, id in ipairs(r.bosses) do progressByBoss[id] = r end
 end
