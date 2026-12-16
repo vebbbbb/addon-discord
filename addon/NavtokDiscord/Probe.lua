@@ -57,6 +57,10 @@ end
 local AFTER = {
   PLAYER_ENTERING_WORLD = function()
     P.Log("IsInInstance -> " .. safe(IsInInstance))
+    P.Log("GetInstanceInfo -> " .. safe(GetInstanceInfo))
+    P.Log("C_PvP.IsBattleground -> " .. safe(C_PvP and C_PvP.IsBattleground))
+    P.Log("UnitInBattleground -> " .. safe(UnitInBattleground, "player"))
+    P.Log("NAVTOK InBattleground -> " .. tostring(ns.API.InBattleground()))
     P.Log("zone -> " .. safe(GetRealZoneText) .. " / " .. safe(GetSubZoneText))
   end,
   UPDATE_BATTLEFIELD_STATUS = function()

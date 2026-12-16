@@ -361,3 +361,7 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
       add-on profiler: recent / session / peak and the frames over 1, 5 and 10 ms) and the events that reach it
       most. Healthy: recent average well under 0.5 ms, UNIT_HEALTH only from target/mouseover, UPDATE_FACTION
       scans at most every 2 s. Send the output if the frame rate still drops.
+- [ ] Battleground detection: in Alterac Valley a death to an NPC was posted although deaths in battlegrounds
+      are skipped (IsInInstance pvp). `/navtok probe`, then enter AV/WSG/AB: the log shows IsInInstance,
+      GetInstanceInfo (8th value = instance id, assumed 30/489/529), C_PvP.IsBattleground, UnitInBattleground and
+      "NAVTOK InBattleground -> true". A death inside a battleground must not post.

@@ -125,6 +125,27 @@ H.test("death: battleground deaths are not posted", function()
   H.eq(#H.EventsOfType(ns, "death"), 1)
 end)
 
+-- Alterac Valley: a death to an NPC (Drek'Thar's guard) was posted. Any one battleground signal
+-- is enough, whatever IsInInstance() says.
+H.test("death: battleground deaths are not posted when only another API knows it is one", function()
+  local ns = H.Boot()
+  W.Advance(30)
+  local signals = {
+    function() C_PvP.IsBattleground = function() return true end end,
+    function() _G.UnitInBattleground = function(u) return u == "player" and 1 or nil end end,
+    function() W.instance = { name = "Alterac Valley", type = "none", mapId = 30 } end,
+  }
+  for _, on in ipairs(signals) do
+    on()
+    W.Fire("PLAYER_DEAD")
+    W.Advance(30)
+    C_PvP.IsBattleground, _G.UnitInBattleground, W.instance = nil, nil, nil
+  end
+  H.eq(#H.EventsOfType(ns, "death"), 0)
+  W.Fire("PLAYER_DEAD")
+  H.eq(#H.EventsOfType(ns, "death"), 1)
+end)
+
 H.test("blocked actions of this addon are recorded for /navtok errors", function()
   local ns = H.Boot()
   W.Fire("ADDON_ACTION_FORBIDDEN", "NavtokDiscord", "FooBar()")

@@ -18,11 +18,7 @@ local function activeBattlefield()
   end
 end
 
-local function inBattleground()
-  if not IsInInstance then return false end
-  local inInstance, itype = IsInInstance()
-  return inInstance and itype == "pvp"
-end
+local function inBattleground() return ns.API.InBattleground() end
 
 function N:InstanceKeys(runMsOverride)
   local mapName, instanceID = activeBattlefield()

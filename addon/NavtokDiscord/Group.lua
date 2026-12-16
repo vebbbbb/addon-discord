@@ -42,10 +42,7 @@ function G.InGroup()
 end
 
 local function channel()
-  if IsInInstance then
-    local _, itype = IsInInstance()
-    if itype == "pvp" or itype == "arena" then return "BATTLEGROUND" end
-  end
+  if ns.API.InBattleground(true) then return "BATTLEGROUND" end
   if IsInRaid and IsInRaid() then return "RAID" end
   return "PARTY"
 end

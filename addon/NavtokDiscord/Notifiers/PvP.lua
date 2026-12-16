@@ -16,11 +16,7 @@ N.SHOT_EVERY = 30 -- seconds between kept kill screenshots
 N.HK_MILESTONES = { 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000 }
 N.STAT_TOTAL_HK = 588
 
-local function inBattleground()
-  if not IsInInstance then return false end
-  local _, itype = IsInInstance()
-  return itype == "pvp" or itype == "arena"
-end
+local function inBattleground() return ns.API.InBattleground(true) end
 
 -------------------------------------------------------------------------------
 -- rank

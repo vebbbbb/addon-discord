@@ -314,3 +314,38 @@ function A.BagItem(bag, slot)
     return itemID or (link and tonumber(link:match("item:(%d+)"))), isBound
   end
 end
+
+-- Battleground maps (instance ids from GetInstanceInfo): Alterac Valley, Warsong Gulch, Arathi
+-- Basin, Eye of the Storm. A fallback only: the other checks normally answer first.
+A.BG_MAPS = { [30] = true, [489] = true, [529] = true, [566] = true }
+
+-- true inside a battleground (arena too with withArena). Several signals, because one alone was
+-- not reliable: a death in Alterac Valley was posted although IsInInstance() is checked.
+function A.InBattleground(withArena)
+  if IsInInstance then
+    local _, itype = IsInInstance()
+    if itype == "pvp" or (withArena and itype == "arena") then return true end
+  end
+  if C_PvP then
+    if C_PvP.IsBattleground then
+      local ok, yes = pcall(C_PvP.IsBattleground)
+      if ok and yes then return true end
+    end
+    if withArena and C_PvP.IsArena then
+      local ok, yes = pcall(C_PvP.IsArena)
+      if ok and yes then return true end
+    end
+  end
+  if UnitInBattleground and UnitInBattleground("player") then return true end
+  if GetInstanceInfo then
+    local _, itype, _, _, _, _, _, mapId = GetInstanceInfo()
+    if itype == "pvp" or (withArena and itype == "arena") or A.BG_MAPS[tonumber(mapId) or 0] then return true end
+  end
+  if GetBattlefieldStatus then
+    local max = (GetMaxBattlefieldID and GetMaxBattlefieldID()) or 3
+    for i = 1, max do
+      if GetBattlefieldStatus(i) == "active" then return true end
+    end
+  end
+  return false
+end

@@ -68,17 +68,8 @@ function N:Killer()
   if last then return last.name, last.player, last.class, last.level end
 end
 
-local function inBattleground()
-  if not IsInInstance then return false end
-  local _, itype = IsInInstance()
-  return itype == "pvp"
-end
-
-local function inPvPInstance()
-  if not IsInInstance then return false end
-  local _, itype = IsInInstance()
-  return itype == "pvp" or itype == "arena"
-end
+local function inBattleground() return ns.API.InBattleground() end
+local function inPvPInstance() return ns.API.InBattleground(true) end
 
 -------------------------------------------------------------------------------
 -- Session deaths + flavour lines (Data/DeathLines.lua)
