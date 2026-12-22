@@ -12,7 +12,7 @@ read_globals = {
   "UISpecialFrames",
   "Ambiguate", "CLOSE", "COMBATLOG_HONORGAIN", "C_AddOnProfiler", "C_ChatInfo", "C_Container", "C_DeathRecap",
   "C_Item", "C_LootHistory", "C_MajorFactions", "C_MerchantFrame", "C_PartyInfo", "C_QuestLog", "C_PvP", "C_Reputation", "C_SkillInfo",
-  "C_SpellBook", "C_Timer", "C_TooltipInfo", "ITEM_REQ_REPUTATION", "ITEM_SPELL_TRIGGER_ONEQUIP", "TooltipUtil", "CreateFrame", "DEFAULT_CHAT_FRAME", "DUNGEON", "Enum",
+  "C_Spell", "C_SpellBook", "C_Timer", "C_TradeSkillUI", "C_TooltipInfo", "ITEM_REQ_REPUTATION", "ITEM_SPELL_TRIGGER_ONEQUIP", "TooltipUtil", "CreateFrame", "DEFAULT_CHAT_FRAME", "DUNGEON", "Enum",
   "EnumerateFrames", "GetAchievementCategory", "GetAchievementInfo",
   "BuyMerchantItem", "debugprofilestop", "GetBattlefieldArenaFaction", "GetLootMethod", "GetMerchantItemCostInfo", "GetMerchantItemInfo", "GetMerchantItemCostItem", "GetMerchantItemLink", "GetBattlefieldInstanceRunTime", "GetBattlefieldScore", "GetBattlefieldStatus", "UnitInBattleground", "GetInstanceLockTimeRemaining", "GetInstanceLockTimeRemainingEncounter",
   "GetBattlefieldWinner", "GetBuildInfo", "GetCVar", "GetCategoryInfo", "GetContainerItemID", "GetContainerItemInfo",

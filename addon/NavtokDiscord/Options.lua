@@ -16,6 +16,7 @@ O.KINDS = {
   { "quest", "Quest rewards" }, { "riding", "Riding skill" }, { "dualspec", "Dual spec" },
   { "profspec", "Profession specializations" },
   { "pvp", "World PvP / ranks / HK milestones" },
+  { "profshare", "Share my professions with the guild bot" },
 }
 O.QUALITY = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 O.QUALITY_SETTINGS = {

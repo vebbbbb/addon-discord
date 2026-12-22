@@ -6,6 +6,7 @@ _G.W = W
 local function noop() end
 
 function W.Reset()
+  W.trade = nil
   if W.RestoreClassic then W.RestoreClassic() end
   W.spells, W.renown = {}, {}
   W.now = 1000.0                  -- GetTime()
@@ -535,6 +536,34 @@ function W.ForeverMode()
   GetNumSpecGroups = s.GetNumTalentGroups
   for _, n in ipairs(CLASSIC) do _G[n] = nil end
 end
+
+-- Professions window (C_TradeSkillUI): W.trade = { ready, prof = {professionName, skillLevel,
+-- maxSkillLevel}, recipes = { [id] = {name, learned, item, itemID, dummy} }, linked, guild, npc }
+W.trade = nil
+C_TradeSkillUI = {
+  IsTradeSkillReady = function() return W.trade and W.trade.ready or false end,
+  IsTradeSkillLinked = function() return W.trade and W.trade.linked or false end,
+  IsTradeSkillGuild = function() return W.trade and W.trade.guild or false end,
+  IsNPCCrafting = function() return W.trade and W.trade.npc or false end,
+  GetBaseProfessionInfo = function() return W.trade and W.trade.prof end,
+  GetFilteredRecipeIDs = function()
+    local ids = {}
+    for id in pairs(W.trade and W.trade.recipes or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    return ids
+  end,
+  GetRecipeInfo = function(id)
+    local r = W.trade and W.trade.recipes[id]
+    if not r then return nil end
+    return { recipeID = id, name = r.name, learned = r.learned ~= false, isDummyRecipe = r.dummy or false }
+  end,
+  GetRecipeOutputItemData = function(id)
+    local r = W.trade and W.trade.recipes[id]
+    if not (r and r.item) then return nil end
+    return { itemID = r.itemID, hyperlink = "|cffffffff|Hitem:" .. tostring(r.itemID) .. "|h[" .. r.item .. "]|h|r" }
+  end,
+  GetProfessionInfoByRecipeID = function() return W.trade and W.trade.prof end,
+}
 
 function InCombatLockdown() return W.inCombat end
 

@@ -137,6 +137,8 @@ function C.Handle(msg)
       ns.db.probeQuest = (rest == "quest on") or (rest == "quest" and not ns.db.probeQuest)
       ns.Print("quest probe " .. (ns.db.probeQuest and "|cff00ff00on|r: every quest turn-in window prints its IDs"
         or "|cffff0000off|r"))
+    elseif rest == "prof" or rest == "professions" then
+      ns.Professions.Probe()
     elseif rest == "clear" then
       ns.db.probe = {}
       ns.Print("probe buffer cleared")
