@@ -309,6 +309,21 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
 
 ---
 
+## 13. Professions for the guild bot
+
+1. Open a profession window, then `/navtok probe prof`. Note which functions exist
+   (`GetAllRecipeIDs`, `GetFilteredRecipeIDs`, `GetProfessionSpells`) and that it prints
+   `own=true profession=<name>` and a recipe count.
+2. Close it, `/reload`, and check that `stored <profession>: rank N, M recipes` matches what the
+   window showed (M = learned recipes).
+3. With the profession window open, type a filter in its search box and wait a moment, then
+   `/navtok probe prof`: the stored count must not drop (recipes are only ever added).
+4. Inspect someone else's profession (a linked recipe list): their recipes must NOT appear in
+   your `/navtok probe prof`.
+5. Learn a recipe from an item: `/navtok probe prof` shows one more without opening the window.
+6. In Discord, `/recipe <one of your recipes>` lists you after a `/reload` (the bot keeps data
+   for up to a minute).
+
 ## Also worth a look
 
 - [ ] `## Interface: 16001` is accepted (the addon is not flagged "out of date").

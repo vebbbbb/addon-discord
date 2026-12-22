@@ -55,11 +55,16 @@ H.test("professions: new recipes are added, a loading window never wipes, specs 
   W.trade.ready = false                  -- (window closed)
   W.Fire("NEW_RECIPE_LEARNED", 17637)
   H.contains(json(ns), "Flask of Supreme Power")
-  -- the window reports an empty list while it loads: what we know stays
+  -- the window reports an empty list while it loads, or a filtered one (search box): what we
+  -- know stays
   W.trade = { ready = true, prof = { professionName = "Alchemy", skillLevel = 285 }, recipes = {} }
   W.Fire("TRADE_SKILL_LIST_UPDATE")
   W.Advance(1)
+  W.trade.recipes = { [17636] = { name = "Flask of Distilled Wisdom" } }
+  W.Fire("TRADE_SKILL_LIST_UPDATE")
+  W.Advance(1)
   H.contains(json(ns), "Flask of the Titans")
+  H.contains(json(ns), "Flask of Supreme Power")
   H.contains(json(ns), '"spec":"Goblin Engineer"')
   -- unlearned Alchemy disappears
   W.skills = { { name = "Engineering", rank = 300 } }

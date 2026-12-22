@@ -112,17 +112,19 @@ function P.ScanWindow()
   local ts = TS()
   local ids = call(ts.GetAllRecipeIDs) or call(ts.GetFilteredRecipeIDs) or {}
   local e = entry(prof)
-  local recipes, count = {}, 0
+  -- Recipes are added, never removed: the window's list may be filtered (search box) or still
+  -- loading, and a learned recipe stays learned (dropping the whole profession is handled by
+  -- ScanSkills).
+  local count = 0
+  for _ in pairs(e.recipes) do count = count + 1 end
   for _, id in ipairs(ids) do
     if count >= P.MAX_RECIPES then break end
     local r = P.Recipe(id)
     if r then
-      recipes[id] = r
-      count = count + 1
+      if not e.recipes[id] then count = count + 1 end
+      e.recipes[id] = r
     end
   end
-  -- an empty list while the window is still loading must not wipe what we know
-  if count > 0 then e.recipes = recipes end
   if info and tonumber(info.skillLevel) and info.skillLevel > 0 then
     e.rank, e.max = info.skillLevel, tonumber(info.maxSkillLevel)
   end

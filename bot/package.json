@@ -1,0 +1,22 @@
+{
+  "name": "navtok-guild-bot",
+  "private": true,
+  "description": "NAVTOK guild Discord bot: who can craft what (buttons, /recipe, /professions)",
+  "main": "lib/src/firebase.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test lib/test/*.test.js",
+    "register": "npm run build && node lib/src/scripts/register.js",
+    "panel": "npm run build && node lib/src/scripts/panel.js",
+    "deploy": "npm run build && firebase deploy --only functions"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "5.9.3"
+  }
+}

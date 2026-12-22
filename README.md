@@ -61,6 +61,12 @@ Settings, state and log live in `~/.config/NAVTOK/`.
 | Battleground | a battleground ends: win or loss, duration, your kills, deaths and honor |
 | Legacy | you complete a legacy challenge (all 176 from the game data: Classes, Tradeskills, Dungeons, Raids, PvP, Adventure) |
 
+**Guild professions in Discord.** With the guild bot set up (`bot/README.md`), the
+#professions channel gets a panel: *Find a recipe*, *Professions* and *Characters*, plus
+`/recipe`, `/professions` and `/crafters`. Answers are only visible to the person asking. Your
+data comes from NAVTOK: open each profession window once, then `/reload` or log out. Switch
+sharing off in `/navtok settings` ("Share my professions with the guild bot").
+
 One action is one post: when several things happen together (Enchanting 225 completes the
 "Expert Enchanter" legacy challenge and raises your Legacy level), NAVTOK waits about 1.5 s and
 posts them as one message with one screenshot, for example "Legacy challenge: Expert Enchanter"
