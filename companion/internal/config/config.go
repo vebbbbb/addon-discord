@@ -14,12 +14,23 @@ import (
 //	go build -ldflags "-X github.com/vebbbbb/addon-discord/companion/internal/config.DefaultWebhook=https://discord.com/api/webhooks/..."
 var DefaultWebhook = ""
 
+// DefaultBotURL / DefaultBotKey: the guild bot's upload endpoint and key (bot/), baked into the
+// guild build like DefaultWebhook (ldflags; CI secrets NAVTOK_BOT_URL, NAVTOK_BOT_KEY). Empty =
+// professions are not uploaded.
+var (
+	DefaultBotURL = ""
+	DefaultBotKey = ""
+)
+
 // UpdateRepo is the GitHub "owner/repo" used by the optional self-update (ldflags too).
 var UpdateRepo = "vebbbbb/addon-discord"
 
 // Config is config.json.
 type Config struct {
 	WebhookURL string `json:"webhook_url"`
+	// BotURL / BotKey: where professions are uploaded for the guild bot (empty = off).
+	BotURL string `json:"bot_url,omitempty"`
+	BotKey string `json:"bot_key,omitempty"`
 	// WoWClients are client folders (e.g. C:\Games\World of Warcraft\_classic_era_); empty = auto detect.
 	WoWClients []string `json:"wow_clients"`
 	// PlanBBandCapture reads the barcode from the live WoW window instead of screenshots.
@@ -50,6 +61,8 @@ type Config struct {
 func Defaults() Config {
 	return Config{
 		WebhookURL:        DefaultWebhook,
+		BotURL:            DefaultBotURL,
+		BotKey:            DefaultBotKey,
 		BandCorner:        "top-right",
 		LateWindowHours:   48,
 		MatchToleranceSec: 3,
@@ -65,6 +78,9 @@ func (c *Config) fill() {
 	d := Defaults()
 	if c.WebhookURL == "" {
 		c.WebhookURL = d.WebhookURL
+	}
+	if c.BotURL == "" && c.BotKey == "" {
+		c.BotURL, c.BotKey = DefaultBotURL, DefaultBotKey
 	}
 	if c.BandCorner == "" {
 		c.BandCorner = d.BandCorner

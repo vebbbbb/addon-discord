@@ -31,6 +31,8 @@ type file struct {
 	Pending map[string]Pending `json:"pending,omitempty"`
 	// UsedShots: screenshots already attached to a late post (path -> unix time); never reused.
 	UsedShots map[string]int64 `json:"used_shots,omitempty"`
+	// ProfUploaded: per character key, the hash of the profession data last accepted by the bot.
+	ProfUploaded map[string]string `json:"prof_uploaded,omitempty"`
 }
 
 // Pending is a queued post: the event and where its picture comes from.
@@ -287,6 +289,23 @@ func (s *Store) SetAddonHash(h string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.f.AddonHash = h
+	return s.saveLocked()
+}
+
+// ProfHash / SetProfHash remember what the guild bot already has for a character.
+func (s *Store) ProfHash(key string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.f.ProfUploaded[key]
+}
+
+func (s *Store) SetProfHash(key, hash string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.f.ProfUploaded == nil {
+		s.f.ProfUploaded = map[string]string{}
+	}
+	s.f.ProfUploaded[key] = hash
 	return s.saveLocked()
 }
 

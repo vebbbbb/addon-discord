@@ -14,6 +14,10 @@ LDFLAGS="-H windowsgui -s -w -X main.version=${VERSION}"
 if [[ -n "${NAVTOK_DEFAULT_WEBHOOK:-}" ]]; then
   LDFLAGS="$LDFLAGS -X ${PKG}.DefaultWebhook=${NAVTOK_DEFAULT_WEBHOOK}"
 fi
+# guild bot (bot/): where NAVTOK uploads professions; both or neither
+if [[ -n "${NAVTOK_BOT_URL:-}" && -n "${NAVTOK_BOT_KEY:-}" ]]; then
+  LDFLAGS="$LDFLAGS -X ${PKG}.DefaultBotURL=${NAVTOK_BOT_URL} -X ${PKG}.DefaultBotKey=${NAVTOK_BOT_KEY}"
+fi
 if [[ -n "${NAVTOK_UPDATE_REPO:-}" ]]; then
   LDFLAGS="$LDFLAGS -X ${PKG}.UpdateRepo=${NAVTOK_UPDATE_REPO}"
 fi

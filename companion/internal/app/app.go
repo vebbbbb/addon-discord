@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/vebbbbb/addon-discord/companion/internal/bandcap"
 	"github.com/vebbbbb/addon-discord/companion/internal/barcode"
+	"github.com/vebbbbb/addon-discord/companion/internal/botsync"
 	"github.com/vebbbbb/addon-discord/companion/internal/config"
 	"github.com/vebbbbb/addon-discord/companion/internal/discord"
 	"github.com/vebbbbb/addon-discord/companion/internal/event"
@@ -63,6 +65,8 @@ type App struct {
 	// SavedVariables again after every /reload and repost (and fail) each time; a restart clears it.
 	failed sync.Map
 	// addon settings learned from SavedVariables (barcode corner/size for undecodable shots)
+	botMu    sync.Mutex
+	botHTTP  *http.Client // tests: a client for the local bot server
 	setMu    sync.Mutex
 	position string
 	blockPx  int
@@ -281,6 +285,9 @@ func (a *App) HandleSavedVars(ctx context.Context, path string) {
 		return
 	}
 	a.learnSettings(g)
+	if a.Cfg.BotURL != "" {
+		go a.syncProfessions(ctx, g)
+	}
 	chars, bad := savedvars.Events(g)
 	if bad > 0 {
 		logx.Printf("savedvars: %d unreadable event lines", bad)
@@ -338,6 +345,47 @@ func (a *App) HandleSavedVars(ctx context.Context, path string) {
 				a.HandleSavedVars(ctx, path)
 			}
 		})
+	}
+}
+
+// syncProfessions uploads every character whose profession data changed since the bot last
+// accepted it. Transient failures are retried a few times; the next SavedVariables write retries
+// again anyway.
+func (a *App) syncProfessions(ctx context.Context, g map[string]any) {
+	a.botMu.Lock()
+	defer a.botMu.Unlock()
+	c := botsync.NewClient(a.Cfg.BotURL, a.Cfg.BotKey)
+	if a.botHTTP != nil {
+		c.HTTP = a.botHTTP
+	}
+	for _, ch := range botsync.Characters(g) {
+		body, err := ch.Body()
+		if err != nil {
+			continue
+		}
+		h := botsync.Hash(body)
+		if a.State.ProfHash(ch.Key) == h {
+			continue
+		}
+		for try, wait := 0, 5*time.Second; ; try, wait = try+1, wait*4 {
+			err = c.Upload(ctx, body)
+			if err == nil || botsync.IsPermanent(err) || try >= 2 || ctx.Err() != nil {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+		}
+		if err != nil {
+			logx.Printf("bot: professions of %s not uploaded: %v", ch.Key, err)
+			continue
+		}
+		if err := a.State.SetProfHash(ch.Key, h); err != nil {
+			logx.Printf("state: %v", err)
+		}
+		logx.Printf("bot: professions of %s uploaded (%d bytes)", ch.Key, len(body))
 	}
 }
 

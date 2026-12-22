@@ -8,6 +8,9 @@ import (
 	"image/color"
 	"image/draw"
 	"image/jpeg"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -458,5 +461,53 @@ func TestPermanentFailureIsNotRepostedFromSavedVars(t *testing.T) {
 	time.Sleep(2500 * time.Millisecond)
 	if n := ref.calls.Load(); n != 1 {
 		t.Fatalf("refused post was sent %d times", n)
+	}
+}
+
+// Professions in SavedVariables reach the guild bot once; unchanged data is not sent again.
+func TestProfessionsUploadedOnceWhenChanged(t *testing.T) {
+	e := newEnv(t)
+	var mu sync.Mutex
+	var uploads []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		if r.Header.Get("Authorization") == "Bearer guildkey" {
+			uploads = append(uploads, string(b))
+		}
+		mu.Unlock()
+	}))
+	defer srv.Close()
+	cfg := config.Defaults()
+	cfg.BotURL, cfg.BotKey = srv.URL+"/upload", "guildkey"
+	_, _, cancel := start(t, e, cfg)
+	defer cancel()
+	write := func(rank int) {
+		js := fmt.Sprintf(`{"profs":[{"name":"Alchemy","rank":%d,"recipes":[]}],"share":true,"v":1}`, rank)
+		lua := "\nNavtokDiscordDB = {\n[\"chars\"] = {\n[\"Navtok-Forever\"] = {\n[\"name\"] = \"Navtok\",\n[\"realm\"] = \"Forever\",\n[\"profJson\"] = \"" +
+			strings.ReplaceAll(js, `"`, `\"`) + "\",\n},\n},\n}\n"
+		os.WriteFile(filepath.Join(e.sv, "NavtokDiscord.lua"), []byte(lua), 0o644)
+	}
+	count := func() int { mu.Lock(); defer mu.Unlock(); return len(uploads) }
+	waitFor := func(n int) {
+		deadline := time.Now().Add(5 * time.Second)
+		for count() < n && time.Now().Before(deadline) {
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	write(250)
+	waitFor(1)
+	if count() != 1 || !strings.Contains(uploads[0], `"rank":250`) || !strings.Contains(uploads[0], `"char":"Navtok"`) {
+		t.Fatalf("%d uploads: %v", count(), uploads)
+	}
+	write(250) // /reload without changes
+	time.Sleep(2500 * time.Millisecond)
+	if count() != 1 {
+		t.Fatal("unchanged data uploaded again")
+	}
+	write(260)
+	waitFor(2)
+	if count() != 2 {
+		t.Fatal("changed data not uploaded")
 	}
 }
