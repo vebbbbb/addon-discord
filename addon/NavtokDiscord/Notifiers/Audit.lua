@@ -231,6 +231,6 @@ function N:Init()
 end
 
 function N:Test()
-  return { sub = "loot", mark = "ms", itemId = 19019, quality = 5, count = 1, item = "Thunderfury, Blessed Blade of the Windseeker",
-    to = "Navtok", place = "Molten Core", boss = "Ragnaros" }
+  return { sub = "loot", mark = "ms", itemId = 19019, quality = 5, count = 1,
+    item = "Thunderfury, Blessed Blade of the Windseeker", to = "Navtok", place = "Molten Core", boss = "Ragnaros" }
 end
