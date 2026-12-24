@@ -23,12 +23,19 @@ export interface Character {
   realm: string;
   class?: string;    // "MAGE"
   updatedAt: number; // unix ms of the last upload
+  owner?: string;    // Discord user id that shared it; only they can change or remove it
   profs: Profession[];
 }
 
-// Storage behind the bot (Firestore today; anything with these three calls works).
+// Professions with recipes to search: the buttons on the panel (at most 20: four rows of five).
+export const CRAFTING = [
+  "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring", "Cooking", "First Aid", "Mining",
+];
+
+// Storage behind the bot (Firestore today; anything with these four calls works).
 export interface Store {
   all(): Promise<Character[]>;
+  get(id: string): Promise<Character | undefined>;
   put(c: Character): Promise<void>;
   remove(id: string): Promise<void>;
 }

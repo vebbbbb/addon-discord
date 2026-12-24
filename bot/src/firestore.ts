@@ -22,6 +22,9 @@ export class FirestoreStore implements Store {
     this.cache = { at: Date.now(), chars };
     return chars;
   }
+  async get(id: string): Promise<Character | undefined> {
+    return (await this.col().doc(id).get()).data() as Character | undefined;
+  }
   async put(c: Character): Promise<void> {
     await this.col().doc(c.id).set(c);
     this.cache = undefined;

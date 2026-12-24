@@ -4,7 +4,7 @@
       "source": ".",
       "codebase": "navtok",
       "runtime": "nodejs22",
-      "ignore": ["node_modules", "src", "test", "lib/test", ".firebaserc", "*.md"],
+      "ignore": ["node_modules", "src/**", "test", "lib/test", ".firebaserc", "*.md"],
       "predeploy": ["npm run build"]
     }
   ]
