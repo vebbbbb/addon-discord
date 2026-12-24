@@ -40,6 +40,11 @@ type Watcher struct {
 	cfg Config
 	fs  *fsnotify.Watcher
 
+	// what pump took from fs (see there); done stops it
+	events chan fsnotify.Event
+	errs   chan error
+	done   chan struct{}
+
 	mu   sync.Mutex
 	seen map[string]bool // screenshot paths already handled (or present at start)
 
@@ -79,7 +84,9 @@ func New(cfg Config) (*Watcher, error) {
 		return nil, err
 	}
 	w := &Watcher{cfg: cfg, fs: fw, seen: map[string]bool{}, svTimers: map[string]*time.Timer{},
-		accWatched: map[string]bool{}, dirMod: map[string]time.Time{}, sem: make(chan struct{}, MaxConcurrent)}
+		accWatched: map[string]bool{}, dirMod: map[string]time.Time{}, sem: make(chan struct{}, MaxConcurrent),
+		events: make(chan fsnotify.Event, 4096), errs: make(chan error, 16), done: make(chan struct{})}
+	go w.pump()
 	for _, d := range cfg.ScreenshotDirs {
 		_ = os.MkdirAll(d, 0o755)
 		if err := fw.Add(d); err != nil {
@@ -95,6 +102,35 @@ func New(cfg Config) (*Watcher, error) {
 		w.addAccountDir(d)
 	}
 	return w, nil
+}
+
+// pump reads fsnotify's channels from the start. On Windows Add waits for the goroutine that delivers
+// events, so without a reader a file written while New adds the folders would stop NAVTOK there for good.
+// (fsnotify.NewBufferedWatcher does not help: in v1.8.0 its channel has no buffer.)
+func (w *Watcher) pump() {
+	for {
+		select {
+		case <-w.done:
+			return
+		case ev, ok := <-w.fs.Events:
+			if !ok {
+				return
+			}
+			select {
+			case w.events <- ev:
+			case <-w.done:
+				return
+			}
+		case err, ok := <-w.fs.Errors:
+			if !ok {
+				return
+			}
+			select {
+			case w.errs <- err:
+			default: // enough of them are waiting to be logged
+			}
+		}
+	}
 }
 
 // addAccountDir watches WTF\Account (for new accounts) and each <account>\SavedVariables.
@@ -159,6 +195,7 @@ func (w *Watcher) isScreenshotDir(dir string) bool {
 // Run handles events until ctx is cancelled.
 func (w *Watcher) Run(ctx context.Context) {
 	defer w.fs.Close()
+	defer close(w.done)
 	defer func() {
 		if r := recover(); r != nil && w.cfg.OnLog != nil {
 			w.cfg.OnLog(fmt.Sprintf("watcher crashed: %v\n%s", r, debug.Stack()))
@@ -180,17 +217,11 @@ func (w *Watcher) Run(ctx context.Context) {
 				w.cfg.OnLog("watcher stopped")
 			}
 			return
-		case err, ok := <-w.fs.Errors:
-			if !ok {
-				return
-			}
+		case err := <-w.errs:
 			if w.cfg.OnError != nil {
 				w.cfg.OnError(err)
 			}
-		case ev, ok := <-w.fs.Events:
-			if !ok {
-				return
-			}
+		case ev := <-w.events:
 			w.handle(ctx, ev)
 		}
 	}
