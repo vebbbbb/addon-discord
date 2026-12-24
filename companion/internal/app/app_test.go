@@ -480,7 +480,7 @@ func TestProfessionsUploadedOnceWhenChanged(t *testing.T) {
 	defer srv.Close()
 	cfg := config.Defaults()
 	cfg.BotURL, cfg.BotKey = srv.URL+"/upload", "guildkey"
-	_, _, cancel := start(t, e, cfg)
+	a, _, cancel := start(t, e, cfg)
 	defer cancel()
 	write := func(rank int) {
 		js := fmt.Sprintf(`{"profs":[{"name":"Alchemy","rank":%d,"recipes":[]}],"share":true,"v":1}`, rank)
@@ -509,5 +509,11 @@ func TestProfessionsUploadedOnceWhenChanged(t *testing.T) {
 	waitFor(2)
 	if count() != 2 {
 		t.Fatal("changed data not uploaded")
+	}
+	// connecting to another bot while NAVTOK runs: it gets everything at once, without a /reload
+	a.ConnectBot(context.Background(), srv.URL+"/other", "guildkey")
+	waitFor(3)
+	if count() != 3 {
+		t.Fatal("nothing uploaded after connecting")
 	}
 }

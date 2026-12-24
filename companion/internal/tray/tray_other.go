@@ -6,6 +6,8 @@ package tray
 type Menu struct {
 	OnSendTest  func()
 	OnUpdate    func()
+	OnConnect   func()
+	OnAudit     func()
 	OnOpenLog   func()
 	OnQuit      func()
 	SetLastPost func(string)

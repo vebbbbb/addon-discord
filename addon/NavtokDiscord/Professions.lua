@@ -9,8 +9,10 @@
 --     (C_TradeSkillUI.IsTradeSkillReady + GetAllRecipeIDs / GetFilteredRecipeIDs + GetRecipeInfo
 --     .learned). Opening each profession once is enough; NEW_RECIPE_LEARNED adds later ones.
 --     Linked, guild and NPC crafting views are someone else's recipes and are skipped.
--- Settings: "Share my professions" (settings.enabled.profshare, on unless switched off). Off
--- stores {"share":false}, which makes the bot forget this character.
+-- Settings: "Share my professions" (settings.enabled.profshare, for all characters of the account) is
+-- OPT-IN. Until the player switches it on there is no profJson, so NAVTOK.exe uploads nothing, not even
+-- a name. Switching it off again stores {"share":false} for every character that was shared, which
+-- makes the bot forget them.
 local _, ns = ...
 
 local P = {}
@@ -164,7 +166,6 @@ end
 -- The JSON the companion uploads. Deterministic (sorted), so an unchanged character is not
 -- uploaded again.
 function P.Snapshot()
-  if not ns.IsEnabled("profshare") then return { v = P.VERSION, share = false } end
   local list = {}
   local names = {}
   for name in pairs(data()) do names[#names + 1] = name end
@@ -187,7 +188,14 @@ end
 
 function P.Save()
   if not ns.char then return end
-  ns.char.profJson = ns.Json.Encode(P.Snapshot())
+  if ns.IsEnabled("profshare") then
+    ns.char.profJson = ns.Json.Encode(P.Snapshot())
+    return
+  end
+  -- off: characters that were shared are withdrawn (also the ones not logged in now), others stay unknown
+  for _, c in pairs(ns.db.chars) do
+    if c.profJson then c.profJson = ns.Json.Encode({ v = P.VERSION, share = false }) end
+  end
 end
 
 local pendingScan = false

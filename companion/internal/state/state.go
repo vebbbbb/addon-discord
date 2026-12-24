@@ -299,6 +299,14 @@ func (s *Store) ProfHash(key string) string {
 	return s.f.ProfUploaded[key]
 }
 
+// ClearProfHashes forgets them all (connected to a bot that has nothing yet).
+func (s *Store) ClearProfHashes() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.f.ProfUploaded = nil
+	return s.saveLocked()
+}
+
 func (s *Store) SetProfHash(key, hash string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

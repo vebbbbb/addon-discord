@@ -39,6 +39,7 @@ Notifiers\Recipe.lua
 Notifiers\Quest.lua
 Notifiers\Unlock.lua
 Notifiers\PvP.lua
+Notifiers\Audit.lua
 Professions.lua
 Options.lua
 Commands.lua

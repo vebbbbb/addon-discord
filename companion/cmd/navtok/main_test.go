@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"image"
 	"image/draw"
 	"image/jpeg"
@@ -11,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/vebbbbb/addon-discord/companion/internal/barcode"
+	"github.com/vebbbbb/addon-discord/companion/internal/discord"
 	"github.com/vebbbbb/addon-discord/companion/internal/event"
 )
 
@@ -40,5 +43,26 @@ func TestDecodeFlag(t *testing.T) {
 	os.WriteFile(blank, buf.Bytes(), 0o644)
 	if decodeFile(blank, &out) != 1 {
 		t.Fatal("blank image should exit 1")
+	}
+}
+
+func TestCheckAudit(t *testing.T) {
+	const feed, own = "https://discord.com/api/webhooks/1/feed", "https://discord.com/api/webhooks/2/audit"
+	ok := func(context.Context, string) error { return nil }
+	gone := func(context.Context, string) error { return &discord.PermanentError{Status: 404} }
+	offline := func(context.Context, string) error { return errors.New("offline") }
+	for _, c := range []struct {
+		in       string
+		validate func(context.Context, string) error
+		want     string
+		problem  bool
+	}{
+		{" " + own + " ", ok, own, false}, {"", ok, "", false}, {"off", ok, "", false}, {own, offline, own, false},
+		{feed, ok, "", true}, {"https://example.com/x", ok, "", true}, {own, gone, "", true},
+	} {
+		u, problem := checkAudit(context.Background(), c.in, feed, c.validate)
+		if u != c.want || (problem != "") != c.problem {
+			t.Errorf("%q: got %q, problem %q", c.in, u, problem)
+		}
 	}
 }

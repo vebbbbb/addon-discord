@@ -98,6 +98,7 @@ posted.
 | `U` | quest | sub (attunement/tier05/epic/dungeon/allowlist), questId, itemId, quality, stage, item, extra, quest | quest, extra, item |
 | `H` | pvp | sub (rank/hk/worldpvp/kill), count, rank, duration, shotSeq, zone, extra, group, victims | victims, zone, group, extra |
 | `M` | unlock | sub (riding/epicriding/dualspec/profspec/legacy), rank, skill, extra, from (previous legacy level) | extra, skill |
+| `A` | audit | sub (`loot` = handed out by the master looter, `trade` = traded away), mark (`ms`/`os`/`de`, empty = not marked), itemId, quality, count, item, to (player), place, boss (last boss killed there), conf (`no` = the game did not confirm it), money (given, copper), gotMoney (received, copper), gotCount, got (items received, `Name x2; ...`, whole entries dropped from the end first) | got, boss, place, item |
 
 Every type ends with one more field, `more`: extra lines of events merged into this post
 (Merge.lua), separated by `"; "`. Trailing empty fields are left out of the payload; the decoder

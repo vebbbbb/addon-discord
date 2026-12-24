@@ -17,10 +17,12 @@ O.KINDS = {
   { "profspec", "Profession specializations" },
   { "pvp", "World PvP / ranks / HK milestones" },
   { "profshare", "Share my professions with the guild bot" },
+  { "audit", "Audit: master loot I assign" }, { "audittrade", "Audit: items I trade away" },
 }
 O.QUALITY = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 O.QUALITY_SETTINGS = {
   loot = "lootMinQuality", need = "needMinQuality", boe = "equipMinQuality", recipe = "recipeMinQuality",
+  audit = "auditMinQuality",
 }
 
 local function s() return ns.settings end
@@ -30,6 +32,7 @@ function O.SetEnabled(kind, on)
     if k[1] == kind then
       s().enabled = s().enabled or {}
       s().enabled[kind] = on and true or false
+      if kind == "profshare" and ns.Professions then ns.Professions.Save() end
       return true
     end
   end
@@ -70,7 +73,7 @@ function O.Set(name, value)
     s().levelEvery = math.floor(n)
     return "level ups: every " .. s().levelEvery .. " levels (and level " .. (s().maxLevel or 60) .. ")"
   end
-  return "settings: loot|need|boe|recipe <quality>, skills <list>, levels <N>"
+  return "settings: loot|need|boe|recipe|audit <quality>, skills <list>, levels <N>"
 end
 
 function O.Summary()
@@ -102,7 +105,7 @@ end
 
 local function build()
   local f = CreateFrame("Frame", "NavtokDiscordOptions", UIParent)
-  f:SetSize(380, 540)
+  f:SetSize(380, 592)
   f:SetPoint("CENTER")
   f:SetFrameStrata("DIALOG")
   f:EnableMouse(true)
@@ -131,7 +134,7 @@ local function build()
   local y = -56 - math.ceil(#O.KINDS / 2) * 26 - 12
   f.quality = {}
   for _, q in ipairs({ { "loot", "Loot minimum" }, { "need", "Need win minimum" }, { "boe", "BoE minimum" },
-    { "recipe", "Recipe minimum" } }) do
+    { "recipe", "Recipe minimum" }, { "audit", "Audit minimum" } }) do
     label(f, q[2], 16, y - 4, "GameFontHighlight")
     local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     b:SetSize(120, 22)

@@ -54,12 +54,12 @@ func (e *Event) Int(k string) int {
 }
 
 // Types lists the known event types in display order.
-var Types = []string{"loot", "skill", "level", "reputation", "death", "dungeon", "bg", "legacy", "rare", "equip", "recipe", "quest", "unlock", "pvp", "buy", "weekly"}
+var Types = []string{"loot", "skill", "level", "reputation", "death", "dungeon", "bg", "legacy", "rare", "equip", "recipe", "quest", "unlock", "pvp", "buy", "weekly", "audit"}
 
 // typeCodes and fields mirror Barcode.lua (TYPE_CODES / FIELDS).
 var typeCodes = map[string]string{
 	"L": "loot", "S": "skill", "V": "level", "R": "reputation",
-	"D": "death", "K": "dungeon", "B": "bg", "G": "legacy", "E": "rare", "Q": "equip", "P": "recipe", "U": "quest", "M": "unlock", "H": "pvp", "Y": "buy", "W": "weekly",
+	"D": "death", "K": "dungeon", "B": "bg", "G": "legacy", "E": "rare", "Q": "equip", "P": "recipe", "U": "quest", "M": "unlock", "H": "pvp", "Y": "buy", "W": "weekly", "A": "audit",
 }
 
 var fields = map[string][]string{
@@ -79,6 +79,8 @@ var fields = map[string][]string{
 	"recipe":     {"itemId", "quality", "item", "learned", "more"},
 	"quest":      {"sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest", "more"},
 	"unlock":     {"sub", "rank", "skill", "extra", "from", "more"},
+	"audit": {"sub", "mark", "itemId", "quality", "count", "item", "to", "place", "boss", "conf", "money", "gotMoney",
+		"gotCount", "got"},
 }
 
 // Fields returns the ordered payload fields of a type.

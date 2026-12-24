@@ -64,8 +64,26 @@ Settings, state and log live in `~/.config/NAVTOK/`.
 **Guild professions in Discord.** With the guild bot set up (`bot/README.md`), the
 #professions channel gets a panel: *Find a recipe*, *Professions* and *Characters*, plus
 `/recipe`, `/professions` and `/crafters`. Answers are only visible to the person asking. Your
-data comes from NAVTOK: open each profession window once, then `/reload` or log out. Switch
-sharing off in `/navtok settings` ("Share my professions with the guild bot").
+data comes from NAVTOK, and **only if you opt in**: click *Connect NAVTOK* on
+the panel, paste your personal code into NAVTOK (tray → *Connect to guild bot*; Linux:
+`navtok --connect <code>`), then tick "Share my professions with the guild bot"
+in `/navtok settings` (or `/navtok on profshare`), open each profession window once, then `/reload`
+or log out. It counts for all your characters. Until then nothing is sent to the bot; your other
+posts are not affected. Switch it off again and the bot forgets your characters.
+
+**Loot audit (off by default).** For master looters: every item you hand out, and items you trade
+away while in a group, go to a **separate** Discord channel. NAVTOK asks what each item was for
+(**Main spec**, **Off spec** or **Disenchant**); without an answer within 2 minutes it is logged as
+"Not marked". To set it up:
+
+1. Create a webhook in the audit channel and paste it under tray → *Loot audit channel...* (Linux:
+   `navtok --audit-webhook <url>`, then restart NAVTOK).
+2. In WoW: `/navtok on audit` (master loot) and/or `/navtok on audittrade` (trades). Blue or better by
+   default: `/navtok set audit green` changes that.
+
+Audit posts have no picture and never go to the normal feed. Items won through *Request roll* are not
+logged: the game hands those out itself. NAVTOK still takes a screenshot per entry to send it right
+away; the file stays in your Screenshots folder.
 
 One action is one post: when several things happen together (Enchanting 225 completes the
 "Expert Enchanter" legacy challenge and raises your Legacy level), NAVTOK waits about 1.5 s and
@@ -87,10 +105,10 @@ a dungeon summary, a battleground result or a world PvP fight is posted **once f
 |---|---|
 | `/navtok` | status, what is posted, and the list of commands |
 | `/navtok settings` | window: switch post types on/off, minimum rarity, profession milestones, level interval |
-| `/navtok off <type>` / `on <type>` | e.g. `/navtok off rare` (types: loot, need, equip, buy, weekly, recipe, level, skill, reputation, dungeon, raidboss, bg, rare, legacy, quest, riding, dualspec, profspec, pvp) |
+| `/navtok off <type>` / `on <type>` | e.g. `/navtok off rare` (types: loot, need, equip, buy, weekly, recipe, level, skill, reputation, dungeon, raidboss, bg, rare, legacy, quest, riding, dualspec, profspec, pvp, audit, audittrade) |
 | `/navtok errors` | the last errors NAVTOK caught (send these when something does not post) |
-| `/navtok set <name> <value>` | `loot epic`, `need green`, `boe rare`, `recipe green`, `skills 75,150,225,300`, `levels 5` |
-| `/navtok test <type>` | post a fake event (marked TEST). Types: bg, death, dungeon, equip, legacy, level, loot, buy, pvp, quest, rare, recipe, reputation, skill, unlock, weekly |
+| `/navtok set <name> <value>` | `loot epic`, `need green`, `boe rare`, `recipe green`, `audit rare`, `skills 75,150,225,300`, `levels 5` |
+| `/navtok test <type>` | post a fake event (marked TEST). Types: audit, bg, death, dungeon, equip, legacy, level, loot, buy, pvp, quest, rare, recipe, reputation, skill, unlock, weekly |
 | `/navtok position tl\|tr\|bl\|br` | move the barcode to another screen corner (default top-right) |
 | `/navtok chat on\|off` | hide chat in screenshots (default on) |
 | `/navtok done` | ask "dungeon complete?" for a run you left by dying (no popup appears then) |
@@ -100,7 +118,7 @@ a dungeon summary, a battleground result or a world PvP fight is posted **once f
 | `/navtok probe` | diagnostics for testers (see VERIFY.md) |
 | `/navtok probe quest` | prints quest ID, title, tag and reward IDs at every quest turn-in (for the data files) |
 
-Tray menu: **Last post**, **Send test**, **Check for updates**, **Open log**, **Quit**.
+Tray menu: **Last post**, **Send test**, **Check for updates**, **Connect to guild bot**, **Loot audit channel**, **Open log**, **Quit**.
 **Check for updates** downloads the newest NAVTOK from GitHub (new final bosses, fixes) and
 restarts it; type `/reload` in WoW afterwards.
 

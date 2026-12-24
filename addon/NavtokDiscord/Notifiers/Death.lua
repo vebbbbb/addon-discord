@@ -34,15 +34,16 @@ end
 
 -- Hostile unit: { name, player, class (token), level }. Class and level only for players.
 local function hostileInfo(unit)
-  if UnitExists and UnitExists(unit) and UnitCanAttack and UnitCanAttack("player", unit) then
-    local isPlayer = (UnitIsPlayer and UnitIsPlayer(unit)) and true or false
-    local info = { name = UnitName(unit), player = isPlayer }
+  if UnitExists and UnitExists(unit) and UnitCanAttack and ns.Plain(UnitCanAttack("player", unit)) then
+    local isPlayer = (UnitIsPlayer and ns.Plain(UnitIsPlayer(unit))) and true or false
+    -- the name can be a secret value (ns.Plain): the death is then posted without it
+    local info = { name = ns.Plain((UnitName(unit))), player = isPlayer }
     if isPlayer then
       if UnitClass then
         local _, token = UnitClass(unit)
-        info.class = token
+        info.class = ns.Plain(token)
       end
-      local lvl = UnitLevel and tonumber(UnitLevel(unit))
+      local lvl = UnitLevel and tonumber(ns.Plain(UnitLevel(unit)))
       if lvl and lvl > 0 then info.level = lvl end
     end
     return info
@@ -55,14 +56,16 @@ function N:Killer()
   if C_DeathRecap and C_DeathRecap.GetRecapEvents then
     local ok, events = pcall(C_DeathRecap.GetRecapEvents)
     local e = ok and type(events) == "table" and events[1]
-    if e and e.sourceName then
+    local source = e and ns.Plain(e.sourceName)
+    if source then
       -- the recap only names the source: a player GUID or the unit we were fighting says more
-      local guid = type(e.sourceGUID) == "string" and e.sourceGUID or nil
+      local guid = ns.Plain(e.sourceGUID)
+      if type(guid) ~= "string" then guid = nil end
       local byPlayer = guid and guid:find("^Player%-") and true or nil
-      if last and last.name == e.sourceName then
-        return e.sourceName, byPlayer or last.player, last.class, last.level
+      if last and last.name == source then
+        return source, byPlayer or last.player, last.class, last.level
       end
-      return e.sourceName, byPlayer
+      return source, byPlayer
     end
   end
   if last then return last.name, last.player, last.class, last.level end

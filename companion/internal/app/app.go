@@ -41,6 +41,7 @@ const (
 	ProblemWebhook = "webhook"
 	ProblemTGA     = "tga"
 	ProblemWatch   = "watch"
+	ProblemAudit   = "audit"
 )
 
 // SVGrace: SavedVariables events newer than this are left to the barcode path for a moment
@@ -52,11 +53,14 @@ type App struct {
 	Cfg      config.Config
 	State    *state.Store
 	Sender   *discord.Sender
+	Audit    *discord.Sender // the loot audit's own queue (audit.go)
 	Index    *matcher.Index
 	Problems *notify.Problems
 	Clients  []wowdetect.Client
 	// OnPosted is called after each successful post with a one-line summary (tray).
 	OnPosted func(summary string)
+	// NewPoster makes the poster for the audit webhook (a DryRun or a fake in tests).
+	NewPoster func(url string) discord.Poster
 
 	now   func() time.Time
 	svMu  sync.Mutex
@@ -68,6 +72,7 @@ type App struct {
 	botMu    sync.Mutex
 	botHTTP  *http.Client // tests: a client for the local bot server
 	setMu    sync.Mutex
+	auditTo  discord.Poster
 	position string
 	blockPx  int
 }
@@ -78,6 +83,8 @@ func New(cfg config.Config, st *state.Store, sender *discord.Sender, problems *n
 		Index: matcher.New(time.Duration(cfg.LateWindowHours+1) * time.Hour), now: time.Now,
 		position: "TOPRIGHT", blockPx: barcode.ModulePx}
 	a.Index.Used = st.ShotUsed
+	a.NewPoster = func(url string) discord.Poster { return discord.NewClient(url) }
+	a.Audit = discord.NewSender(auditPoster{a})
 	return a
 }
 
@@ -115,6 +122,7 @@ func (a *App) Run(ctx context.Context) error {
 		return err
 	}
 	go a.Sender.Run(ctx)
+	go a.Audit.Run(ctx)
 	// posts that were queued when NAVTOK stopped (crash, shutdown, update) go out first
 	a.resumePending()
 	go w.Run(ctx)
@@ -139,6 +147,9 @@ func (a *App) Run(ctx context.Context) error {
 func (a *App) skip(e *event.Event) bool {
 	if e.Test && a.Cfg.SkipTestEvents {
 		return true
+	}
+	if e.Type == auditType && a.auditClient() == nil {
+		return true // not claimed: posted when an audit webhook is set within the late window
 	}
 	_, failed := a.failed.Load(e.Key())
 	return failed
@@ -217,7 +228,7 @@ func (a *App) HandlePayload(p []byte, src event.Source, s *shot) {
 			s = nil
 		}
 	}
-	if s != nil {
+	if s != nil && e.Type != auditType {
 		jpg, _, err = imageproc.Process(s.img, s.rect, a.Cfg.BarcodeRemoval, a.Cfg.MaxImageWidth, a.Cfg.JPEGQuality)
 		if err != nil {
 			logx.Printf("image %s: %v", filepath.Base(s.path), err)
@@ -236,6 +247,10 @@ func (a *App) HandlePayload(p []byte, src event.Source, s *shot) {
 // enqueue queues a post and records it in state.json until Discord confirms it, so a crash or
 // restart never loses it (resumePending).
 func (a *App) enqueue(e *event.Event, jpg []byte, shotPath string, rect image.Rectangle, start time.Time) {
+	sender := a.Sender
+	if e.Type == auditType { // its own webhook, and never a picture
+		sender, jpg = a.Audit, nil
+	}
 	if e.Type != "test" { // the tray's connection test is not worth resuming
 		p := state.Pending{Event: *e, Source: string(e.Source), Late: e.Late, ShotPath: shotPath,
 			Rect: [4]int{rect.Min.X, rect.Min.Y, rect.Max.X, rect.Max.Y}}
@@ -245,7 +260,7 @@ func (a *App) enqueue(e *event.Event, jpg []byte, shotPath string, rect image.Re
 	}
 	msg := discord.Build(e, discord.Options{WowheadBase: a.Cfg.WowheadBase, HasImage: len(jpg) > 0})
 	summary := discord.Summary(e)
-	a.Sender.Enqueue(&discord.Job{Event: e, Msg: msg, Image: jpg, Done: func(err error) {
+	sender.Enqueue(&discord.Job{Event: e, Msg: msg, Image: jpg, Done: func(err error) {
 		if err != nil {
 			a.State.Release(e)
 			_ = a.State.DropPending(e)
@@ -253,12 +268,20 @@ func (a *App) enqueue(e *event.Event, jpg []byte, shotPath string, rect image.Re
 			logx.Printf("post %s failed permanently: %v", e.Key(), err)
 			var pe *discord.PermanentError
 			if errors.As(err, &pe) && (pe.Status == 401 || pe.Status == 403 || pe.Status == 404) {
+				if e.Type == auditType {
+					a.Problems.Report(ProblemAudit, "The loot audit webhook was rejected (deleted?). Set a new one: tray icon > Loot audit channel.")
+					return
+				}
 				a.Problems.Report(ProblemWebhook, "The Discord webhook was rejected (deleted?). Run NAVTOK.exe --setup to enter a new one.")
 			}
 			return
 		}
 		a.Problems.Resolve(ProblemOffline)
-		a.Problems.Resolve(ProblemWebhook)
+		if e.Type == auditType {
+			a.Problems.Resolve(ProblemAudit)
+		} else {
+			a.Problems.Resolve(ProblemWebhook)
+		}
 		if err := a.State.MarkPosted(e, summary); err != nil {
 			logx.Printf("state: %v", err)
 		}
@@ -285,7 +308,7 @@ func (a *App) HandleSavedVars(ctx context.Context, path string) {
 		return
 	}
 	a.learnSettings(g)
-	if a.Cfg.BotURL != "" {
+	if u, _ := a.bot(); u != "" {
 		go a.syncProfessions(ctx, g)
 	}
 	chars, bad := savedvars.Events(g)
@@ -329,7 +352,7 @@ func (a *App) HandleSavedVars(ctx context.Context, path string) {
 		var shotPath string
 		if e.Get("shotSeq") != "" {
 			jpg, shotPath = a.candidateImage(e, candidates)
-		} else {
+		} else if e.Type != auditType {
 			at := e.TS
 			if e.Shot > 0 {
 				at = e.Shot
@@ -348,13 +371,33 @@ func (a *App) HandleSavedVars(ctx context.Context, path string) {
 	}
 }
 
+// bot returns the guild bot's upload URL and key (the tray can change them while NAVTOK runs).
+func (a *App) bot() (u, key string) {
+	a.setMu.Lock()
+	defer a.setMu.Unlock()
+	return a.Cfg.BotURL, a.Cfg.BotKey
+}
+
+// ConnectBot switches to the guild bot of a personal code and uploads what is shared right away.
+func (a *App) ConnectBot(ctx context.Context, u, key string) {
+	a.setMu.Lock()
+	a.Cfg.BotURL, a.Cfg.BotKey = u, key
+	a.setMu.Unlock()
+	if err := a.State.ClearProfHashes(); err != nil {
+		logx.Printf("state: %v", err)
+	}
+	for _, f := range watcher.SavedVarsFiles(a.accountDirs()) {
+		a.HandleSavedVars(ctx, f)
+	}
+}
+
 // syncProfessions uploads every character whose profession data changed since the bot last
 // accepted it. Transient failures are retried a few times; the next SavedVariables write retries
 // again anyway.
 func (a *App) syncProfessions(ctx context.Context, g map[string]any) {
 	a.botMu.Lock()
 	defer a.botMu.Unlock()
-	c := botsync.NewClient(a.Cfg.BotURL, a.Cfg.BotKey)
+	c := botsync.NewClient(a.bot())
 	if a.botHTTP != nil {
 		c.HTTP = a.botHTTP
 	}
@@ -403,7 +446,7 @@ func (a *App) resumePending() {
 			continue
 		}
 		var jpg []byte
-		if p.ShotPath != "" {
+		if p.ShotPath != "" && e.Type != auditType {
 			if img, err := imageproc.Load(p.ShotPath); err == nil {
 				rect := image.Rect(p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3])
 				if rect.Empty() {
@@ -419,7 +462,7 @@ func (a *App) resumePending() {
 			}
 		}
 		shotPath := p.ShotPath
-		if jpg == nil {
+		if jpg == nil && e.Type != auditType {
 			shotPath = ""
 		}
 		a.enqueue(&e, jpg, shotPath, image.Rect(p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]), a.now())

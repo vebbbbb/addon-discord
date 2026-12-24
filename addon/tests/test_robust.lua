@@ -62,3 +62,78 @@ H.test("robust: a capture that never finishes is reset by the watchdog", functio
   H.eq(ChatFrame1:GetAlpha(), 1, "chat restored")
   H.contains(NavtokDiscordDB.errors[#NavtokDiscordDB.errors], "stuck")
 end)
+
+-- Seen live on 2026-12-22 (Forever 1.60): unit names, GUIDs and chat text arrive as secret values.
+local function noErrors() H.eq(#NavtokDiscordDB.errors, 0, "errors: " .. table.concat(NavtokDiscordDB.errors, " | ")) end
+
+H.test("secret: a rare whose GUID or name is secret is skipped without an error", function()
+  local ns = H.Boot()
+  for _, field in ipairs({ "guid", "name", "classification" }) do
+    W.target = { name = "Mor'Ladim", guid = "Creature-0-4372-0-17-522-00002A3F1C", classification = "rare",
+      level = 35, hostile = true, dead = true }
+    W.target[field] = W.Secret()
+    W.Fire("PLAYER_TARGET_CHANGED")
+    W.Fire("UNIT_HEALTH", "target")
+    H.eq(next(ns.notifiers.rare.seen), nil, field .. " is never stored")
+  end
+  H.eq(#H.EventsOfType(ns, "rare"), 0)
+  noErrors()
+end)
+
+H.test("secret: a rare with a secret tap state is not claimed, the XP message still posts it", function()
+  local ns = H.Boot()
+  W.target = { name = "Mor'Ladim", guid = "Creature-0-4372-0-17-522-00002A3F1C", classification = "rare",
+    level = W.Secret(), hostile = true, dead = true, tapDenied = W.Secret() }
+  W.Fire("PLAYER_TARGET_CHANGED")
+  H.eq(#H.EventsOfType(ns, "rare"), 0, "maybe someone else's kill")
+  W.Fire("CHAT_MSG_COMBAT_XP_GAIN", "Mor'Ladim dies, you gain 1450 experience.")
+  H.eq(#H.EventsOfType(ns, "rare"), 1)
+  noErrors()
+end)
+
+H.test("secret: a death is posted without the killer when the target's name is secret", function()
+  local ns = H.Boot()
+  W.target = { name = W.Secret(), hostile = true }
+  W.Fire("PLAYER_TARGET_CHANGED")
+  W.Fire("PLAYER_DEAD")
+  local ev = H.EventsOfType(ns, "death")
+  H.eq(#ev, 1)
+  H.eq(ev[1].raw:find('"killer"', 1, true), nil)
+  noErrors()
+end)
+
+H.test("secret: the death recap still names the killer; a secret recap name is left out", function()
+  local source
+  local old = C_DeathRecap
+  C_DeathRecap = { GetRecapEvents = function() return { { sourceName = source, sourceGUID = W.Secret() } } end }
+  local ok, err = pcall(function()
+    for _, c in ipairs({ { "Hogger", true }, { W.Secret(), false } }) do
+      local ns = H.Boot()
+      source = c[1]
+      W.target = { name = W.Secret(), hostile = true }
+      W.Fire("PLAYER_DEAD")
+      local ev = H.EventsOfType(ns, "death")
+      H.eq(#ev, 1)
+      H.eq(ev[1].raw:find('"killer":"Hogger"', 1, true) ~= nil, c[2])
+      noErrors()
+    end
+  end)
+  C_DeathRecap = old
+  if not ok then error(err, 0) end
+end)
+
+H.test("secret: secret chat messages are ignored, readable ones after them still post", function()
+  local ns = H.Boot()
+  for _, e in ipairs({ "CHAT_MSG_SKILL", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "CHAT_MSG_COMBAT_XP_GAIN",
+    "CHAT_MSG_COMBAT_HONOR_GAIN", "CHAT_MSG_ADDON" }) do W.Fire(e, W.Secret(), W.Secret()) end
+  W.Advance(3)
+  noErrors()
+  W.Fire("CHAT_MSG_SKILL", "Your skill in Mining has increased to 75.")
+  H.eq(#H.EventsOfType(ns, "skill"), 1)
+end)
+
+H.test("secret: only the secret arguments become nil, positions and trailing nils are kept", function()
+  local ns = H.Boot()
+  local n, a, b, c, d = (function(...) return select("#", ...), ... end)(ns.PlainArgs(1, W.Secret(), false, nil))
+  H.eq(n, 4) H.eq(a, 1) H.eq(b, nil) H.eq(c, false) H.eq(d, nil)
+end)

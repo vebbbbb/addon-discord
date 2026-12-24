@@ -306,6 +306,9 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
 3. Win a green recipe on Need: it posts. Win a green non-recipe: no post.
 4. `/navtok errors` after a play session: ideally "no errors recorded". Send any lines it shows.
 5. Leave a dungeon in combat (without the final boss): the popup appears when combat ends.
+6. Secret values: `/navtok errors` on 2026-12-22 (v1.2.2) showed "secret" errors from Rare.lua, Death.lua
+   and Skill.lua. After a session with the fix no such line is left. A skill milestone whose chat message
+   is secret is not posted; a death whose killer is secret is posted without the killer.
 
 ---
 
@@ -391,3 +394,9 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
       the chat messaging lockdown): `/run print(C_ChatInfo.InChatMessagingLockdown())` right after a boss dies
       (true = locked) and a minute later. One post per group should arrive, a few seconds after combat ends,
       with the screenshot from the kill.
+- [ ] Loot audit, master loot (`/navtok on audit`): build 1.60.1.71619 has `GiveMasterLoot`, `GetMasterLootCandidate`,
+      `GetLootSlotLink` and LOOT_SLOT_CLEARED, and Blizzard's loot window calls `GiveMasterLoot(slot, candidate)`. Hand out
+      an item in a real group: the question names the right item and player, and the entry has no "did not confirm"
+      line. With full bags at the receiver the entry must say it was not confirmed.
+- [ ] Loot audit, trades (`/navtok on audittrade`): trade a blue item in a group: one entry with the right player
+      (`UnitName("NPC")`), after "Trade complete." (UI_INFO_MESSAGE). A cancelled trade logs nothing.

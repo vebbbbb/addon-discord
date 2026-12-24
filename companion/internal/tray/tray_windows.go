@@ -10,6 +10,8 @@ import (
 type Menu struct {
 	OnSendTest func()
 	OnUpdate   func()
+	OnConnect  func() // paste the guild bot's personal code
+	OnAudit    func() // set the loot audit's webhook
 	OnOpenLog  func()
 	OnQuit     func()
 	// SetLastPost is filled by Run: call it to update the "Last post" entry.
@@ -27,6 +29,8 @@ func Run(m *Menu, initialLast string, ready func()) {
 		systray.AddSeparator()
 		test := systray.AddMenuItem("Send test", "Post a test message to the Discord webhook")
 		upd := systray.AddMenuItem("Check for updates", "Download the newest NAVTOK (and addon) from GitHub")
+		conn := systray.AddMenuItem("Connect to guild bot...", "Share your professions: paste the code from Discord")
+		aud := systray.AddMenuItem("Loot audit channel...", "Post master loot you assign to a separate Discord channel")
 		logItem := systray.AddMenuItem("Open log", "Open navtok.log")
 		systray.AddSeparator()
 		quit := systray.AddMenuItem("Quit", "Stop NAVTOK")
@@ -41,6 +45,14 @@ func Run(m *Menu, initialLast string, ready func()) {
 				case <-upd.ClickedCh:
 					if m.OnUpdate != nil {
 						go m.OnUpdate()
+					}
+				case <-conn.ClickedCh:
+					if m.OnConnect != nil {
+						go m.OnConnect()
+					}
+				case <-aud.ClickedCh:
+					if m.OnAudit != nil {
+						go m.OnAudit()
 					}
 				case <-logItem.ClickedCh:
 					if m.OnOpenLog != nil {

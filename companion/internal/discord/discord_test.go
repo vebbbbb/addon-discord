@@ -666,3 +666,27 @@ func TestFinalBossWithShotSeqIsNotASummary(t *testing.T) {
 		t.Fatalf("%q %q", em.Title, em.Description)
 	}
 }
+
+func TestAuditPosts(t *testing.T) {
+	m := Build(ev("audit", map[string]string{"sub": "loot", "mark": "de", "itemId": "5001", "quality": "4", "count": "1",
+		"item": "Epic Helm", "to": "Thrall", "place": "Molten Core", "boss": "Ragnaros"}), Options{WowheadBase: "https://w"})
+	em := m.Embeds[0]
+	if em.Title != "[Epic Helm] → Thrall" || !strings.Contains(em.Description, "**Disenchant** · Master loot") ||
+		em.URL != "https://w/item=5001" || em.Color != QualityColors[4] || m.Content != "-# Navtok · loot audit disenchant" {
+		t.Fatalf("%+v %q", em, m.Content)
+	}
+	if len(em.Fields) != 2 || em.Fields[0].Value != "Molten Core" || em.Fields[1].Value != "Ragnaros" {
+		t.Fatalf("fields %+v", em.Fields)
+	}
+	// a trade; the received list was shortened (3 items, 1 shown), nobody answered, the player is hidden
+	m = Build(ev("audit", map[string]string{"sub": "trade", "item": "Blue Boots", "quality": "3", "gotMoney": "500000",
+		"got": "Green Cloth x20", "gotCount": "3", "conf": "no"}), Options{})
+	em = m.Embeds[0]
+	if em.Title != "[Blue Boots] → unknown player" || !strings.Contains(em.Description, "**Not marked** · Trade") ||
+		!strings.Contains(em.Description, "did not confirm") {
+		t.Fatalf("%+v", em)
+	}
+	if len(em.Fields) != 2 || em.Fields[0].Name != "Money received" || em.Fields[1].Value != "Green Cloth x20; and 2 more" {
+		t.Fatalf("fields %+v", em.Fields)
+	}
+}

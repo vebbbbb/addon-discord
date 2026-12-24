@@ -32,6 +32,7 @@ local DEFAULTS = {
   recipeMinQuality = 3,    -- recipes learned from an item: 3 = blue or better ...
   recipeMinQualityBy = { [6] = 2, [8] = 2 }, -- ... except Alchemy (6) and Enchanting (8): green
   lootMinQuality = 4,      -- 4 = epic
+  auditMinQuality = 3,     -- loot audit (kinds audit / audittrade, off by default): blue or better
   needMinQuality = 3,      -- items won on a Need roll: 3 = rare (blue) or better; recipes and
                            -- Data/NeedIgnore.lua NeedAllow items always, NeedIgnore items never
   skillMilestones = { 75, 150, 225, 300 },
@@ -120,6 +121,32 @@ end
 -------------------------------------------------------------------------------
 -- Event dispatch: several modules may listen to the same event.
 -------------------------------------------------------------------------------
+-- Secret values: in restricted situations the modern client hands addons values (unit names, GUIDs, chat
+-- text) they may hold but not compare, index or use as a table key: each of those is a Lua error.
+-- NAVTOK treats them as unknown (nil).
+function ns.IsSecret(v)
+  return issecretvalue ~= nil and issecretvalue(v)
+end
+
+function ns.Plain(v)
+  if ns.IsSecret(v) then return nil end
+  return v
+end
+
+-- The same for event arguments; allocates only when one of them really is secret.
+function ns.PlainArgs(...)
+  if not issecretvalue then return ... end
+  local n = select("#", ...)
+  for i = 1, n do
+    if issecretvalue((select(i, ...))) then
+      local out = { ... }
+      for j = i, n do out[j] = ns.Plain(out[j]) end
+      return unpack(out, 1, n)
+    end
+  end
+  return ...
+end
+
 local eventFrame = CreateFrame("Frame")
 ns.eventFrame = eventFrame
 local handlers = {}
@@ -163,7 +190,7 @@ function ns.Dispatch(event, ...)
   end
 end
 
-eventFrame:SetScript("OnEvent", function(_, event, ...) ns.Dispatch(event, ...) end)
+eventFrame:SetScript("OnEvent", function(_, event, ...) ns.Dispatch(event, ns.PlainArgs(...)) end)
 
 -- A unit event for only the given units (RegisterUnitEvent): UNIT_HEALTH & co. registered the normal way
 -- reach the addon for EVERY unit - nameplates, party, raid, pets - hundreds of times a second in a dungeon.
@@ -174,7 +201,7 @@ unitFrame:SetScript("OnEvent", function(_, event, ...)
   if not list then return end
   ns.eventCount[event] = (ns.eventCount[event] or 0) + 1
   for _, fn in ipairs(list) do
-    local ok, err = pcall(fn, event, ...)
+    local ok, err = pcall(fn, event, ns.PlainArgs(...))
     if not ok then ns.Error(event, err) end
   end
 end)
@@ -309,9 +336,12 @@ ns.PublicEvent = publicCopy
 --   candidate (screenshot is kept by the companion but not posted; see Notifiers/Dungeon.lua),
 --   kind (settings name), noShot (log only).
 -- Is a post type switched on? kind is the settings name (loot/need/skill/...); deaths always are.
+-- Opt-in kinds are off until the player switches them on: sharing professions with the guild bot, the loot audit.
+local OPT_IN = { profshare = true, audit = true, audittrade = true }
 function ns.IsEnabled(kind)
   if kind == "death" then return true end
   local en = ns.settings and ns.settings.enabled
+  if OPT_IN[kind] then return en ~= nil and en[kind] == true end
   return not en or en[kind] ~= false
 end
 
@@ -379,7 +409,7 @@ function ns.Emit(etype, data, opts)
   if not ns.char then return nil end
   if not opts.test and not ns.IsEnabled(opts.kind or etype) then return nil end
   data = data or {}
-  if opts.test or opts.candidate or etype == "death" or not ns.Merge then
+  if opts.test or opts.candidate or etype == "death" or etype == "audit" or not ns.Merge then
     return emitNow(etype, data, opts)
   end
   local now = GetTime()

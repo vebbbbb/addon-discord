@@ -18,6 +18,7 @@ H.test("professions: skill levels at login, learned recipes when the window is o
   local ns = H.Boot({ setup = function(w)
     w.skills = { { name = "Alchemy", rank = 280 }, { name = "Herbalism", rank = 300 }, { name = "Swords", rank = 300 } }
   end })
+  SlashCmdList["NAVTOK"]("on profshare")
   local j = json(ns)
   H.contains(j, '"name":"Alchemy"')
   H.contains(j, '"rank":280')
@@ -36,6 +37,7 @@ end)
 
 H.test("professions: someone else's window (linked, guild, NPC) is never stored", function()
   local ns = H.Boot({ setup = function(w) w.skills = { { name = "Alchemy", rank = 280 } } end })
+  SlashCmdList["NAVTOK"]("on profshare")
   for _, k in ipairs({ "linked", "guild", "npc" }) do
     W.trade = { ready = true, [k] = true, prof = { professionName = "Tailoring", skillLevel = 300 },
       recipes = { [1] = { name = "Robe of the Archmage" } } }
@@ -50,6 +52,7 @@ H.test("professions: new recipes are added, a loading window never wipes, specs 
     w.skills = { { name = "Alchemy", rank = 280 }, { name = "Engineering", rank = 300 } }
     w.spells[20222] = true -- Goblin Engineer
   end })
+  SlashCmdList["NAVTOK"]("on profshare")
   alchemyWindow()
   W.trade.recipes[17637].learned = true -- learned from a recipe item
   W.trade.ready = false                  -- (window closed)
@@ -74,6 +77,34 @@ H.test("professions: new recipes are added, a loading window never wipes, specs 
   SlashCmdList["NAVTOK"]("off profshare")
   W.Fire("PLAYER_LOGOUT")
   H.eq(json(ns), '{"share":false,"v":1}')
+end)
+
+H.test("professions: sharing is opt-in; until then nothing is stored for the companion", function()
+  local ns = H.Boot({ setup = function(w) w.skills = { { name = "Alchemy", rank = 280 } } end })
+  H.ok(not ns.IsEnabled("profshare"), "off by default")
+  H.ok(ns.IsEnabled("loot"), "posts are not affected")
+  alchemyWindow()
+  W.Fire("PLAYER_LOGOUT")
+  H.eq(ns.char.profJson, nil)
+  -- switching off what was never on says nothing about the character either
+  SlashCmdList["NAVTOK"]("off profshare")
+  W.Fire("PLAYER_LOGOUT")
+  H.eq(ns.char.profJson, nil)
+  -- opting in shares at once, including the recipes seen before
+  SlashCmdList["NAVTOK"]("on profshare")
+  H.contains(json(ns), '"share":true')
+  H.contains(json(ns), '"n":"Flask of the Titans"')
+end)
+
+H.test("professions: switching sharing off withdraws every shared character of the account", function()
+  local ns = H.Boot({ setup = function(w) w.skills = { { name = "Alchemy", rank = 280 } } end })
+  SlashCmdList["NAVTOK"]("on profshare")
+  ns.db.chars["Alt-Forever"] = { profJson = '{"profs":[],"share":true,"v":1}' }
+  ns.db.chars["Never-Forever"] = {}
+  SlashCmdList["NAVTOK"]("off profshare")
+  H.eq(json(ns), '{"share":false,"v":1}')
+  H.eq(ns.db.chars["Alt-Forever"].profJson, '{"share":false,"v":1}')
+  H.eq(ns.db.chars["Never-Forever"].profJson, nil)
 end)
 
 H.test("professions: probe prints what the API returns", function()

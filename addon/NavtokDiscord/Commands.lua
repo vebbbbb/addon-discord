@@ -108,7 +108,11 @@ function C.Handle(msg)
       ns.Print("usage: /navtok " .. cmd .. " <" .. table.concat(names, "|") .. ">")
       return
     end
-    ns.Print(rest .. " posts " .. (cmd == "on" and "|cff00ff00on|r" or "|cffff0000off|r"))
+    local what = rest == "profshare" and "sharing professions with the guild bot " or rest .. " posts "
+    ns.Print(what .. (cmd == "on" and "|cff00ff00on|r" or "|cffff0000off|r"))
+    if cmd == "on" and (rest == "audit" or rest == "audittrade") then
+      ns.Print("audit posts need their own channel: right-click the NAVTOK tray icon > Loot audit channel")
+    end
   elseif cmd == "set" then
     local name, value = rest:match("^(%S+)%s*(.-)$")
     ns.Print(ns.Options.Set(name, value))

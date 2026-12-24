@@ -164,6 +164,7 @@ func ask(prompt string) (string, bool) {
 }
 
 func AskWebhook(prompt string) (string, bool) { return ask(prompt) }
+func AskCode(prompt string) (string, bool)    { return ask(prompt) }
 func ShowError(msg string)                    { fmt.Fprintln(os.Stderr, "ERROR:", msg) }
 func ShowInfo(msg string)                     { fmt.Fprintln(os.Stderr, msg) }
 func PickFolder(prompt string) (string, bool) { return ask(prompt) }

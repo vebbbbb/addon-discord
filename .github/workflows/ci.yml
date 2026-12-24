@@ -112,8 +112,6 @@ jobs:
         if: env.HAS_GUILD_WEBHOOK == 'true'
         env:
           NAVTOK_DEFAULT_WEBHOOK: ${{ secrets.NAVTOK_DEFAULT_WEBHOOK }}
-          NAVTOK_BOT_URL: ${{ secrets.NAVTOK_BOT_URL }}
-          NAVTOK_BOT_KEY: ${{ secrets.NAVTOK_BOT_KEY }}
         run: |
           mkdir -p dist-guild
           NAVTOK_OUT=dist-guild ./scripts/build.sh "${{ steps.v.outputs.version }}"
