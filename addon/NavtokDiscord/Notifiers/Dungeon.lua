@@ -39,10 +39,17 @@ N.SUMMARY_TTL = 1800 -- a group member's summary covers our run of the same inst
 
 local function summaryKey(run) return "S:" .. tostring(run.map) end
 
+-- Someone in the group posted THIS run: an answer from before our first boss belongs to an earlier run of the
+-- same instance (grinding), and must not swallow this one.
+function N:Covered(run)
+  local age = time() - (run.firstAt or run.start or 0)
+  return ns.Group.IsDone(summaryKey(run), math.min(N.SUMMARY_TTL, age))
+end
+
 function N:PostSummary(run)
   if not run or run.posted then return end
   run.posted = true
-  if ns.Group.IsDone(summaryKey(run), N.SUMMARY_TTL) then return end -- someone in the group posted it
+  if self:Covered(run) then return end -- someone in the group posted it
   ns.Group.Done(summaryKey(run)) -- the others' popups close / are never shown
   ns.Emit("dungeon", {
     encounter = run.lastBoss, instance = run.instance, bosses = run.bosses,
@@ -55,7 +62,7 @@ end
 function N:Ask(run)
   if not run or run.progress or run.done or run.posted or (run.bosses or 0) == 0 or not run.lastSeq then return end
   if not ns.IsEnabled("dungeon") then return end
-  if ns.Group.IsDone(summaryKey(run), N.SUMMARY_TTL) then return end -- a group member already posted
+  if self:Covered(run) then return end -- a group member already posted
   if InCombatLockdown and InCombatLockdown() then
     -- never open a dialog during combat: ask as soon as combat ends
     N.askAfterCombat = run
@@ -222,6 +229,7 @@ function N:Handle(encounterID, encounterName, _difficultyID, _groupSize, success
   if run then
     run.bosses = run.bosses + 1
     run.lastAt = time()
+    run.firstAt = run.firstAt or run.lastAt
   end
   local raid = ns.Data.FindProgressRaid(run and run.mapId, id)
   if raid then return self:RaidKill(raid, run, id, encounterName) end
@@ -231,6 +239,8 @@ function N:Handle(encounterID, encounterName, _difficultyID, _groupSize, success
       encounterId = id, encounter = encounterName or entry.boss, instance = entry.instance,
       bosses = run and run.bosses or nil, duration = run and (time() - run.start) or nil,
     }
+    -- the same boss in an earlier run (grinding) does not block this one
+    if run then ns.Group.Forget("K:" .. tostring(id or encounterName), time() - run.start) end
     -- one post per group: the group's NAVTOK addons agree who posts
     ns.Group.Share("K:" .. tostring(id or encounterName), function(shotSeq)
       data.group = ns.Group.MembersText()

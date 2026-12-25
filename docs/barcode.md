@@ -88,7 +88,7 @@ posted.
 | `R` | reputation | faction, standing (1..8) | faction |
 | `D` | death | zone, subzone, killer, killerClass + killerLevel (players only), pvp (`1` = killed by a player / in a battleground), deathNo, pvpDeathNo, session (deaths this session), line (`<pool>:<index>` in Data/DeathLines.lua; the companion renders the text) | subzone, killer, zone |
 | `K` | dungeon | encounterId, encounter, instance, bosses (current-tier raid: bosses killed in the lockout), duration, shotSeq, group (group members, `, `-separated), total (current-tier raid: bosses in the raid) | instance, group, encounter |
-| `B` | bg | bg, result (`win`/`loss`/`draw`), duration (s), kb, hk, deaths, honor, group | group, bg |
+| `B` | bg | bg, result (`win`/`loss`/`draw`), duration (s), kb, hk, deaths, honor, group, rep (`name~standingID~points~of`) | group, bg |
 | `G` | legacy | achievementId, text, group, llvl (legacy level now), lup (levels gained with it) | group, text |
 | `E` | rare | npcId, classification, mobLevel, npc, zone, subzone, group | subzone, group, zone, npc |
 | `Q` | equip | itemId, quality, slot, item, gear, stats | stats, item |
@@ -98,6 +98,7 @@ posted.
 | `U` | quest | sub (attunement/tier05/epic/dungeon/allowlist), questId, itemId, quality, stage, item, extra, quest | quest, extra, item |
 | `H` | pvp | sub (rank/hk/worldpvp/kill), count, rank, duration, shotSeq, zone, extra, group, victims | victims, zone, group, extra |
 | `M` | unlock | sub (riding/epicriding/dualspec/profspec/legacy), rank, skill, extra, from (previous legacy level) | extra, skill |
+| `A` | audit | sub (`loot` = handed out by the master looter, `trade` = traded away), mark (`ms`/`os`/`de`, empty = not marked), itemId, quality, count, item, to (player), place, boss (last boss killed there), conf (`no` = the game did not confirm it), money (given, copper), gotMoney (received, copper), gotCount, got (items received, `Name x2; ...`, whole entries dropped from the end first) | got, boss, place, item |
 
 Every type ends with one more field, `more`: extra lines of events merged into this post
 (Merge.lua), separated by `"; "`. Trailing empty fields are left out of the payload; the decoder

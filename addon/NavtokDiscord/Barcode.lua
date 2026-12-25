@@ -16,7 +16,7 @@ B.SEP = "\31"            -- ASCII unit separator between payload fields
 B.TYPE_CODES = {
   loot = "L", skill = "S", level = "V", reputation = "R",
   death = "D", dungeon = "K", bg = "B", legacy = "G", rare = "E", equip = "Q", recipe = "P", quest = "U", unlock = "M",
-  pvp = "H", buy = "Y", weekly = "W",
+  pvp = "H", buy = "Y", weekly = "W", audit = "A",
 }
 
 -- Type specific payload fields, in order. Shared with the companion (companion/internal/event/event.go;
@@ -29,7 +29,7 @@ B.FIELDS = {
   death      = { "zone", "subzone", "killer", "killerClass", "killerLevel", "pvp", "deathNo", "pvpDeathNo", "session", "line",
                  "more" },
   dungeon    = { "encounterId", "encounter", "instance", "bosses", "duration", "shotSeq", "group", "total", "more" },
-  bg         = { "bg", "result", "duration", "kb", "hk", "deaths", "honor", "group", "more" },
+  bg         = { "bg", "result", "duration", "kb", "hk", "deaths", "honor", "group", "rep", "more" },
   legacy     = { "achievementId", "text", "group", "llvl", "lup", "more" },
   rare       = { "npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group", "more" },
   pvp        = { "sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims", "more" },
@@ -39,6 +39,8 @@ B.FIELDS = {
   recipe     = { "itemId", "quality", "item", "learned", "more" },
   quest      = { "sub", "questId", "itemId", "quality", "stage", "item", "extra", "quest", "more" },
   unlock     = { "sub", "rank", "skill", "extra", "from", "more" },
+  audit      = { "sub", "mark", "itemId", "quality", "count", "item", "to", "place", "boss", "conf", "money", "gotMoney",
+                 "gotCount", "got" },
 }
 
 -- Free-text fields that may be shortened (first entry is shortened first) to fit MAX_PAYLOAD.
@@ -51,6 +53,7 @@ B.TRIM_ORDER = {
   weekly = { "more", "item" }, recipe = { "more", "learned", "item" },
   quest = { "more", "quest", "extra", "item" },
   unlock = { "more", "extra", "skill" },
+  audit = { "got", "boss", "place", "item" },
 }
 
 local band, bxor, lshift, rshift = bit.band, bit.bxor, bit.lshift, bit.rshift
@@ -130,7 +133,7 @@ function B.EncodePayload(ev)
   for _, name in ipairs(B.TRIM_ORDER[ev.type] or {}) do
     local over = #s - B.MAX_PAYLOAD
     local i = index[name]
-    if name == "more" or name == "stats" or name == "items" then
+    if name == "more" or name == "stats" or name == "items" or name == "got" then
       -- lists ("a; b; c" / "a,b,c"): drop whole entries from the end rather than cutting one in half
       local v = values[i]
       local pattern = name == "stats" and "^(.*),[^,]*$" or "^(.*); [^;]*$"

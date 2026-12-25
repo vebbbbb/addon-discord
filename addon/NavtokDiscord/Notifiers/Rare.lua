@@ -25,13 +25,15 @@ end
 
 function N:Remember(unit)
   -- one API call decides for almost every unit (a normal mob): the other checks only for a rare
-  local c = UnitClassification and UnitClassification(unit)
+  local c = UnitClassification and ns.Plain(UnitClassification(unit))
   if not c or not classes()[c] then return end
-  if not UnitExists or not UnitExists(unit) or UnitIsPlayer(unit) then return end
-  local guid = UnitGUID and UnitGUID(unit)
-  if not guid then return end
+  if not UnitExists or not UnitExists(unit) or ns.Plain(UnitIsPlayer(unit)) then return end
+  -- secret in restricted situations (ns.Plain): such a rare cannot be tracked
+  local guid = UnitGUID and ns.Plain(UnitGUID(unit))
+  local name = ns.Plain((UnitName(unit)))
+  if not guid or not name then return end
   local s = self.seen[guid] or {}
-  s.name, s.classification, s.level, s.npcId, s.at = UnitName(unit), c, UnitLevel(unit), npcIdOf(guid), GetTime()
+  s.name, s.classification, s.level, s.npcId, s.at = name, c, ns.Plain(UnitLevel(unit)), npcIdOf(guid), GetTime()
   self.seen[guid] = s
   return guid, s
 end
@@ -55,9 +57,13 @@ end
 function N:Check(unit)
   local guid, s = self:Remember(unit)
   if not guid then return end
-  if UnitIsDead(unit) and not (UnitIsTapDenied and UnitIsTapDenied(unit)) then
-    self:Post(guid, s)
+  if not ns.Plain(UnitIsDead(unit)) then return end
+  if UnitIsTapDenied then
+    local denied = UnitIsTapDenied(unit)
+    -- a secret tap state may be someone else's kill: only the XP message posts it then
+    if ns.IsSecret(denied) or denied then return end
   end
+  self:Post(guid, s)
 end
 
 function N:Prune()

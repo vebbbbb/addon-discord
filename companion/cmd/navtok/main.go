@@ -4,12 +4,15 @@
 //	NAVTOK.exe --dry-run       print posts instead of sending them
 //	NAVTOK.exe --decode X.jpg  decode the barcode of one screenshot and print the event
 //	NAVTOK.exe --setup         ask for the webhook / WoW folder again
+//	NAVTOK.exe --connect CODE  share professions with the guild bot (code from Discord)
+//	NAVTOK.exe --audit-webhook URL  post the loot audit to this channel ("off" = stop)
 //	NAVTOK.exe --uninstall     remove the addon and the autostart entry
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -25,6 +28,7 @@ import (
 	navtok "github.com/vebbbbb/addon-discord"
 	"github.com/vebbbbb/addon-discord/companion/internal/app"
 	"github.com/vebbbbb/addon-discord/companion/internal/barcode"
+	"github.com/vebbbbb/addon-discord/companion/internal/botsync"
 	"github.com/vebbbbb/addon-discord/companion/internal/config"
 	"github.com/vebbbbb/addon-discord/companion/internal/discord"
 	"github.com/vebbbbb/addon-discord/companion/internal/event"
@@ -64,6 +68,8 @@ func main() {
 		restarted = flag.Bool("restarted", false, "internal: started by an update, wait for the old process")
 		doUpdate  = flag.Bool("update", false, "download the newest NAVTOK from GitHub Releases and exit")
 		instOnly  = flag.Bool("install-addon", false, "copy the addon into the WoW folder(s) and exit")
+		auditHook = flag.String("audit-webhook", "", "post the loot audit to this Discord webhook `url` (\"off\" = stop) and exit")
+		connect   = flag.String("connect", "", "connect to the guild bot with the personal `code` from Discord and exit")
 	)
 	flag.Parse()
 	if *showVer {
@@ -86,6 +92,12 @@ func main() {
 	}
 	if *decode != "" {
 		os.Exit(decodeFile(*decode, os.Stdout))
+	}
+	if *connect != "" {
+		os.Exit(connectFlag(*connect))
+	}
+	if *auditHook != "" {
+		os.Exit(auditFlag(*auditHook))
 	}
 	debug.SetMemoryLimit(32 << 20) // stay well below 40 MB
 	platform.LowPriority()         // never take CPU time from the game
@@ -213,6 +225,10 @@ func main() {
 		problems.Report(app.ProblemOffline, "NAVTOK cannot reach Discord right now. Posts are kept and sent as soon as the connection is back.")
 	}
 	a := app.New(cfg, st, sender, problems, clients)
+	a.Audit.OnTransient = sender.OnTransient
+	if *dryRun {
+		a.NewPoster = func(string) discord.Poster { return poster }
+	}
 
 	if cfg.SelfUpdate && !*dryRun {
 		go func() {
@@ -265,6 +281,43 @@ func main() {
 				cancel()
 				tray.Quit()
 			}
+		},
+		OnConnect: func() {
+			code, ok := platform.AskCode("In Discord, click \"Connect NAVTOK\" on the professions panel\nand paste your personal code here:")
+			if !ok || strings.TrimSpace(code) == "" {
+				return
+			}
+			u, key, problem := checkCode(ctx, code)
+			if problem != "" {
+				platform.ShowError(problem)
+				return
+			}
+			cfg.BotURL, cfg.BotKey = u, key
+			if err := config.Save(dir, cfg); err != nil {
+				platform.ShowError("Could not save the settings: " + err.Error())
+				return
+			}
+			a.ConnectBot(ctx, u, key)
+			logx.Printf("bot: connected")
+			platform.ShowInfo(connectedMsg)
+		},
+		OnAudit: func() {
+			in, ok := platform.AskWebhook("Loot audit: paste the webhook URL of the separate channel.\nLeave it empty to turn the audit posts off.")
+			if !ok {
+				return
+			}
+			u, problem := checkAudit(ctx, in, cfg.WebhookURL, setup.DefaultValidator)
+			if problem != "" {
+				platform.ShowError(problem)
+				return
+			}
+			cfg.AuditWebhookURL = u
+			if err := config.Save(dir, cfg); err != nil {
+				platform.ShowError("Could not save the settings: " + err.Error())
+				return
+			}
+			a.SetAudit(ctx, u)
+			platform.ShowInfo(auditMsg(u))
 		},
 		OnOpenLog: func() { _ = platform.Open(filepath.Join(dir, "navtok.log")) },
 		OnQuit:    cancel,
@@ -342,6 +395,106 @@ func decodeFile(path string, out io.Writer) int {
 	if perr != nil {
 		return 1
 	}
+	return 0
+}
+
+const connectedMsg = "NAVTOK is connected to the guild bot.\n\nIn WoW, type /navtok on profshare, open each of your profession windows once, then type /reload."
+
+// checkCode parses a personal code and asks the bot whether it is valid; problem is a message for the user.
+func checkCode(ctx context.Context, code string) (u, key, problem string) {
+	u, key, ok := botsync.ParseCode(code)
+	if !ok {
+		return "", "", "That is not a code from the guild bot. Copy the whole line that starts with navtok:"
+	}
+	if err := botsync.NewClient(u, key).Check(ctx); err != nil {
+		logx.Printf("bot: connect: %v", err)
+		if botsync.IsPermanent(err) {
+			return "", "", "The guild bot did not accept this code. Click Connect NAVTOK in Discord to get a new one."
+		}
+		return "", "", "The guild bot could not be reached. Try again in a minute."
+	}
+	return u, key, ""
+}
+
+// connectFlag implements --connect; a running NAVTOK reads the new settings at its next start.
+func connectFlag(code string) int {
+	u, key, problem := checkCode(context.Background(), code)
+	if problem != "" {
+		platform.ShowError(problem)
+		return 1
+	}
+	dir, err := config.Dir()
+	if err != nil {
+		platform.ShowError(err.Error())
+		return 1
+	}
+	cfg, exists, err := config.Load(dir)
+	if err != nil || !exists {
+		platform.ShowError("Set up NAVTOK first (start it once), then connect.")
+		return 1
+	}
+	cfg.BotURL, cfg.BotKey = u, key
+	if err := config.Save(dir, cfg); err != nil {
+		platform.ShowError("Could not save the settings: " + err.Error())
+		return 1
+	}
+	platform.ShowInfo(connectedMsg + "\n\nIf NAVTOK is running, restart it first.")
+	return 0
+}
+
+// checkAudit checks the webhook of the loot audit; u is "" for off, problem a message for the user.
+func checkAudit(ctx context.Context, in, feed string, validate setup.Validator) (u, problem string) {
+	in = strings.TrimSpace(in)
+	if in == "" || strings.EqualFold(in, "off") {
+		return "", ""
+	}
+	if !discord.ValidURL(in) {
+		return "", "That is not a Discord webhook URL.\nIt looks like https://discord.com/api/webhooks/123.../abc..."
+	}
+	if in == strings.TrimSpace(feed) {
+		return "", "That is the webhook of the normal feed. Create a second webhook in the audit channel and paste that one."
+	}
+	err := validate(ctx, in)
+	var pe *discord.PermanentError
+	if errors.As(err, &pe) {
+		return "", "Discord does not accept this webhook. Please copy it again."
+	}
+	if err != nil {
+		logx.Printf("audit webhook could not be verified (offline?): %v", err)
+	}
+	return in, ""
+}
+
+func auditMsg(u string) string {
+	if u == "" {
+		return "The loot audit is no longer posted to Discord."
+	}
+	return "The loot audit now posts to its own channel.\n\nIn WoW, type /navtok on audit (master loot you assign) and /navtok on audittrade (items you trade away in a group)."
+}
+
+// auditFlag implements --audit-webhook; a running NAVTOK reads the new settings at its next start.
+func auditFlag(in string) int {
+	dir, err := config.Dir()
+	if err != nil {
+		platform.ShowError(err.Error())
+		return 1
+	}
+	cfg, exists, err := config.Load(dir)
+	if err != nil || !exists {
+		platform.ShowError("Set up NAVTOK first (start it once), then set the audit channel.")
+		return 1
+	}
+	u, problem := checkAudit(context.Background(), in, cfg.WebhookURL, setup.DefaultValidator)
+	if problem != "" {
+		platform.ShowError(problem)
+		return 1
+	}
+	cfg.AuditWebhookURL = u
+	if err := config.Save(dir, cfg); err != nil {
+		platform.ShowError("Could not save the settings: " + err.Error())
+		return 1
+	}
+	platform.ShowInfo(auditMsg(u) + "\n\nIf NAVTOK is running, restart it first.")
 	return 0
 }
 

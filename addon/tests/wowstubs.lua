@@ -5,8 +5,23 @@ _G.W = W
 
 local function noop() end
 
+-- Secret values (modern client): addon code may hold one, but comparing it, indexing it or using it
+-- as a table key is an error. The stand-in fails on index / concat / call / compare; Lua 5.1 cannot
+-- make `t[secret]` or `secret == "x"` fail, so tests also check that nothing was stored or posted.
+local secrets = setmetatable({}, { __mode = "k" })
+function W.Secret()
+  local s = newproxy(true)
+  local mt = getmetatable(s)
+  local function refuse() error("attempt to use a secret value", 2) end
+  mt.__index, mt.__concat, mt.__call, mt.__lt, mt.__le, mt.__len = refuse, refuse, refuse, refuse, refuse, refuse
+  secrets[s] = true
+  return s
+end
+function issecretvalue(v) return v ~= nil and secrets[v] == true end
+
 function W.Reset()
   W.trade = nil
+  W.loot, W.candidates, W.offer = {}, {}, nil
   if W.RestoreClassic then W.RestoreClassic() end
   W.spells, W.renown = {}, {}
   W.now = 1000.0                  -- GetTime()
@@ -124,11 +139,18 @@ function FrameMT:GetChildren()
   return unpack(out)
 end
 function FrameMT:SetAllPoints() end
+function FrameMT:SetText(t) self.label = t end
+function FrameMT:GetText() return self.label end
+function FrameMT:SetChecked(v) self.checked = v and true or false end
+function FrameMT:GetChecked() return self.checked end
+function FrameMT:SetEnabled(v) self.enabled = v and true or false end
+function FrameMT:SetWidth(w) self.w = w end
 function FrameMT:SetFrameStrata(s) self.strata = s end
 function FrameMT:SetFrameLevel(l) self.level = l end
 function FrameMT:SetClampedToScreen() end
-function FrameMT:CreateFontString()
-  local fs = W.NewFrame("FontString")
+function FrameMT:CreateFontString(_, _, font)
+  local fs = W.NewFrame("FontString", nil, self)
+  fs.font = font
   fs.SetText = function(self, t) self.text = t end
   return fs
 end
@@ -398,6 +420,23 @@ W.lootMethod = 0
 Enum = Enum or {}
 Enum.LootMethod = { Freeforall = 0, Masterlooter = 2 }
 C_PartyInfo = { GetLootMethod = function() return W.lootMethod end }
+-- master looter: W.loot = { link, ... }, W.candidates = { name, ... }
+W.loot, W.candidates = {}, {}
+function GetNumLootItems() return #W.loot end
+function GetLootSlotLink(i) return W.loot[i] end
+function GetLootSlotInfo(i) if W.loot[i] then return 1, "x", 1, nil, 3 end end
+function GetMasterLootCandidate(_, i) return W.candidates[i], "Mage", "MAGE" end
+function GiveMasterLoot(slot, i) if W.hooks.GiveMasterLoot then W.hooks.GiveMasterLoot(slot, i) end end
+-- trade window: W.offer = { mine = { {link, count} }, theirs = {...}, money = copper, gotMoney = copper }
+ERR_TRADE_COMPLETE = "Trade complete."
+W.offer = nil
+local function offered(which, i) return W.offer and W.offer[which] and W.offer[which][i] end
+function GetTradePlayerItemLink(i) local o = offered("mine", i) return o and o[1] end
+function GetTradePlayerItemInfo(i) local o = offered("mine", i) if o then return "x", 1, o[2] or 1 end end
+function GetTradeTargetItemLink(i) local o = offered("theirs", i) return o and o[1] end
+function GetTradeTargetItemInfo(i) local o = offered("theirs", i) if o then return "x", 1, o[2] or 1 end end
+function GetPlayerTradeMoney() return W.offer and W.offer.money or 0 end
+function GetTargetTradeMoney() return W.offer and W.offer.gotMoney or 0 end
 C_MerchantFrame = { GetItemInfo = function(index)
   local m = W.merchant[index]
   return m and { name = "x", price = m.price or 0, hasExtendedCost = m.costs and #m.costs > 0 or false } or nil

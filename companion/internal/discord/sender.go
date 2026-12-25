@@ -17,11 +17,20 @@ type Poster interface {
 	Post(ctx context.Context, msg Message, image []byte) error
 }
 
+// Editor is a Poster that can change its messages later (Client; DryRun cannot).
+type Editor interface {
+	Poster
+	Send(ctx context.Context, msg Message, image []byte) (id string, err error)
+	Edit(ctx context.Context, id string, msg Message, image []byte) error
+}
+
 // Job is one queued post.
 type Job struct {
 	Event *event.Event
 	Msg   Message
 	Image []byte
+	// Deliver, when set, sends the job itself instead of Post (same errors, called again for a retry).
+	Deliver func(ctx context.Context, p Poster) error
 	// Done is called once, with nil on success or the permanent error.
 	Done func(error)
 }
@@ -103,7 +112,12 @@ func (s *Sender) Run(ctx context.Context) {
 func (s *Sender) deliver(ctx context.Context, j *Job) error {
 	backoff := s.MinBackoff
 	for {
-		err := s.P.Post(ctx, j.Msg, j.Image)
+		var err error
+		if j.Deliver != nil {
+			err = j.Deliver(ctx, s.P)
+		} else {
+			err = s.P.Post(ctx, j.Msg, j.Image)
+		}
 		if err == nil {
 			if s.OnOK != nil {
 				s.OnOK()
@@ -123,7 +137,7 @@ func (s *Sender) deliver(ctx context.Context, j *Job) error {
 		if IsPermanent(err) {
 			// 413 = attachment too large: retry once without the image instead of losing the event
 			var p *PermanentError
-			if errors.As(err, &p) && p.Status == 413 && j.Image != nil {
+			if errors.As(err, &p) && p.Status == 413 && j.Image != nil && j.Deliver == nil {
 				j.Image = nil
 				j.Msg.Attachments = nil
 				if len(j.Msg.Embeds) > 0 {

@@ -186,6 +186,19 @@ function A.Faction(i)
   end
 end
 
+-- One faction by id (also when its header is collapsed): name, standingID, points into the standing,
+-- points the standing takes (both nil when there is no next one, i.e. Exalted)
+function A.FactionByID(id)
+  if not (C_Reputation and C_Reputation.GetFactionDataByID) then return nil end
+  local ok, d = pcall(C_Reputation.GetFactionDataByID, id)
+  if not ok or type(d) ~= "table" then return nil end
+  local name, standing = ns.Plain(d.name), ns.Plain(d.reaction)
+  if not name or name == "" or not standing then return nil end
+  local low, high, at = ns.Plain(d.currentReactionThreshold), ns.Plain(d.nextReactionThreshold), ns.Plain(d.currentStanding)
+  if standing < 8 and low and high and at and high > low then return name, standing, at - low, high - low end
+  return name, standing
+end
+
 -- Skills: number of rows, and per row: name, isHeader, rank
 function A.NumSkillLines()
   if GetNumSkillLines then return GetNumSkillLines() or 0 end

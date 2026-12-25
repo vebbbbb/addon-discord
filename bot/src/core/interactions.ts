@@ -1,8 +1,9 @@
 // Routes one Discord interaction (already signature-checked) to a response body. Pure: no network,
 // no platform code, so it runs the same on Firebase, Cloudflare or anywhere else.
-import { PROFESSIONS, Store } from "./types";
+import { CRAFTING, PROFESSIONS, Store } from "./types";
 import * as R from "./render";
-import { crafters, findCharacter, professionCounts, searchRecipes, suggestCharacters, suggestRecipes } from "./search";
+import { connectCode } from "./member";
+import { crafters, findCharacter, findRecipe, professionCounts, searchRecipes, suggestCharacters, suggestRecipes } from "./search";
 
 export const COMMANDS = [
   {
@@ -26,6 +27,8 @@ export const COMMANDS = [
 export interface Deps {
   store: Store;
   wowhead: string; // e.g. https://www.wowhead.com/forever
+  uploadKey?: string;
+  uploadUrl?: string;
 }
 
 type Option = { name: string; value?: string | number; focused?: boolean };
@@ -50,14 +53,21 @@ export async function handle(body: any, deps: Deps): Promise<unknown> {
     case 4: // autocomplete
       return autocomplete(body, deps);
     case 5: // modal submit
-      if (body.data?.custom_id === "find_modal") {
-        const q = String(body.data.components?.[0]?.components?.[0]?.value ?? "").trim();
-        return R.recipeResults(q, searchRecipes(await deps.store.all(), q), deps.wowhead);
-      }
-      return R.note("Unknown form.");
+      return modal(body, deps);
     default:
       return R.note("Unknown interaction.");
   }
+}
+
+// the search form of one profession (custom_id "find_modal:Alchemy")
+async function modal(body: any, deps: Deps) {
+  const id: string = body.data?.custom_id ?? "";
+  const profession = id.startsWith("find_modal:") ? id.slice("find_modal:".length) : "";
+  if (!CRAFTING.includes(profession)) return R.note("Unknown form.");
+  const q = String(body.data.components?.[0]?.components?.[0]?.value ?? "").trim();
+  const data = R.recipeResults(q, searchRecipes(await deps.store.all(), q, 10, profession), deps.wowhead, profession);
+  // "Search again" on a private answer replaces that answer; the public panel is never edited
+  return ((body.message?.flags ?? 0) & R.EPHEMERAL) !== 0 ? R.update(data) : R.message(data);
 }
 
 async function command(body: any, deps: Deps) {
@@ -65,7 +75,7 @@ async function command(body: any, deps: Deps) {
   switch (body.data?.name) {
     case "recipe": {
       const q = option(body, "name");
-      return R.recipeResults(q, searchRecipes(chars, q), deps.wowhead);
+      return R.message(R.recipeResults(q, searchRecipes(chars, q), deps.wowhead));
     }
     case "professions": {
       const name = option(body, "character");
@@ -81,10 +91,31 @@ async function command(body: any, deps: Deps) {
   return R.note("Unknown command.");
 }
 
+function customIds(rows: any): string {
+  return (rows ?? []).flatMap((r: any) => (r.components ?? []).map((c: any) => String(c.custom_id ?? ""))).join(" ");
+}
+
+// The panel is the bot's only public message. A click on one with other buttons than today's replaces it
+// with today's panel, so a new version reaches the channel without the bot token.
+function outdatedPanel(body: any): boolean {
+  const m = body.message;
+  if (!m || ((m.flags ?? 0) & R.EPHEMERAL) !== 0) return false;
+  return customIds(m.components) !== customIds(R.panel().components);
+}
+
 async function component(body: any, deps: Deps) {
+  if (outdatedPanel(body)) return R.update(R.panel());
   const id: string = body.data?.custom_id ?? "";
   const value: string = body.data?.values?.[0] ?? "";
-  if (id === "find") return R.findModal();
+  if (id.startsWith("find:")) {
+    const profession = id.slice("find:".length);
+    return CRAFTING.includes(profession) ? R.findModal(profession) : R.note("Unknown profession.");
+  }
+  if (id === "connect") {
+    const user = String(body.member?.user?.id ?? ""); // only set for clicks inside the server
+    if (!deps.uploadKey || !deps.uploadUrl || !/^\d{5,25}$/.test(user)) return R.note("Connecting is not possible here.");
+    return R.message(R.connectCard(connectCode(deps.uploadUrl, deps.uploadKey, user)));
+  }
   const chars = await deps.store.all();
   if (id === "profs") {
     const counts = professionCounts(chars);
@@ -96,6 +127,11 @@ async function component(body: any, deps: Deps) {
     const list = suggestCharacters(chars, "");
     const more = chars.length > 25 ? ` Showing 25 of ${chars.length}: use /professions <name> for the others.` : "";
     return R.message({ content: "Whose professions?" + more, components: [R.characterSelect(list)] });
+  }
+  if (id === "recipe_pick") {
+    const cut = value.lastIndexOf("|");
+    const hit = findRecipe(chars, value.slice(0, cut), Number(value.slice(cut + 1)));
+    return hit ? R.message(R.recipeCard(hit, deps.wowhead)) : R.note("Nobody has that recipe any more.");
   }
   if (id === "prof_select") {
     return R.update(R.crafterList(value, crafters(chars, value), R.professionSelect(professionCounts(chars))));

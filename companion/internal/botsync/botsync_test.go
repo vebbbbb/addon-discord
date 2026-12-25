@@ -77,6 +77,41 @@ func TestCharactersAndUpload(t *testing.T) {
 	}
 }
 
+func TestParseCode(t *testing.T) {
+	key := "100000000000000001." + strings.Repeat("aB_-", 10) + "xyz"
+	for in, want := range map[string]string{
+		"navtok:upload-x-ew.a.run.app/" + key:             "https://upload-x-ew.a.run.app",
+		" `navtok:upload-x-ew.a.run.app/" + key + "`\r\n": "https://upload-x-ew.a.run.app",
+		"navtok:eu-x.cloudfunctions.net/upload/" + key:    "https://eu-x.cloudfunctions.net/upload",
+	} {
+		u, k, ok := ParseCode(in)
+		if !ok || u != want || k != key {
+			t.Errorf("%q -> %q %q %v", in, u, k, ok)
+		}
+	}
+	for _, bad := range []string{"", "navtok:", key, "https://upload-x-ew.a.run.app/" + key, "navtok:localhost/" + key,
+		"navtok:user@evil.example/" + key, "navtok:x.example:80/" + key, "navtok:x.example/" + key + "a", "navtok:x.example/" + key[:40]} {
+		if _, _, ok := ParseCode(bad); ok {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+func TestCheck(t *testing.T) {
+	status := 400
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) }))
+	defer srv.Close()
+	c := NewClient(srv.URL, "k")
+	if err := c.Check(context.Background()); err != nil {
+		t.Fatalf("accepted key: %v", err)
+	}
+	for _, status = range []int{401, 404, 503} {
+		if err := c.Check(context.Background()); err == nil {
+			t.Fatalf("HTTP %d must not count as connected", status)
+		}
+	}
+}
+
 func TestTransportErrorHidesURL(t *testing.T) {
 	c := NewClient("https://127.0.0.1:1/upload?secret=abc", "k")
 	err := c.Upload(context.Background(), []byte("{}"))

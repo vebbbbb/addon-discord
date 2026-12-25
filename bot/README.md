@@ -3,15 +3,17 @@
 A Discord bot that answers "who in the guild can craft this?". People click buttons on a pinned
 panel or use slash commands, and the answers are **only visible to the person who asked**.
 
-* 🔍 **Find a recipe** (or `/recipe flask titans`): who knows it, best skill first.
+* 🔍 **Find a recipe**: click a profession, type part of a recipe or item name, and see every character that
+  knows it, best skill first. `/recipe flask titans` searches all professions at once.
 * 🔨 **Professions** (or `/crafters Alchemy`): everyone with a profession.
 * 👤 **Characters** (or `/professions Kjell`): one character's professions, specialization and
   full recipe list.
 
 The data comes from NAVTOK itself. The addon records each character's professions, and the
 recipes it knows whenever that profession window is opened. NAVTOK.exe uploads changes after a
-`/reload` or logout. Players can switch sharing off in `/navtok settings`
-("Share my professions with the guild bot"), and the bot then forgets that character.
+`/reload` or logout. **Sharing is opt-in**: nothing is uploaded until a player ticks "Share my
+professions with the guild bot" in `/navtok settings` (or types `/navtok on profshare`). Switching
+it off again makes the bot forget that player's characters.
 
 ## How it runs
 
@@ -20,11 +22,24 @@ Two Firebase Cloud Functions (region `europe-west1`) and a Firestore collection 
 | function | called by | protected by |
 |---|---|---|
 | `interactions` | Discord (button clicks, menus, slash commands) | Discord's Ed25519 signature |
-| `upload` | NAVTOK.exe (one character's professions) | a shared upload key |
+| `upload` | NAVTOK.exe (one character's professions) | a personal code per member |
 
 All logic is in `src/core` and knows nothing about Firebase. `src/firebase.ts` and
 `src/firestore.ts` are the only Firebase files, so moving to Cloudflare, a VPS or anything else
 means rewriting those two small files.
+
+### Personal codes
+
+A member clicks **Connect NAVTOK** on the panel and gets a private code to paste into NAVTOK once
+(tray → *Connect to guild bot*, or `navtok --connect <code>` on Linux). The code holds the upload
+address and the member's Discord user ID, signed with `NAVTOK_UPLOAD_KEY`. Nothing secret is in the
+public download.
+
+* The first member to share a character owns it (`owner` in Firestore, their Discord user ID). Nobody
+  else can change or remove it. If someone claimed a name that is not theirs, delete that document in the
+  Firestore console.
+* A code keeps working after someone leaves the server. To make **all** codes invalid, set a new
+  `NAVTOK_UPLOAD_KEY` and deploy; everyone then has to connect again.
 
 ## Setup (about 20 minutes, once)
 
@@ -62,13 +77,15 @@ rules, and vice versa. It can share your existing billing account.
 
 ```bash
 openssl rand -hex 24                                   # make a random key, copy it
-firebase functions:secrets:set NAVTOK_UPLOAD_KEY       # paste the key
+firebase functions:secrets:set NAVTOK_UPLOAD_KEY       # paste the key (it signs the personal codes)
 npm run deploy
 ```
 
 The first deploy asks for `DISCORD_PUBLIC_KEY` (paste the Public Key from step 1), `WOWHEAD_BASE`
-(press Enter) and `MIN_INSTANCES` (press Enter for 0). The answers are saved in `.env.<project>`.
-At the end it prints two URLs, one for `interactions` and one for `upload`.
+(press Enter), `UPLOAD_URL` (press Enter for now) and `MIN_INSTANCES` (press Enter for 0). The answers
+are saved in `.env.<project>`. At the end it prints two URLs, one for `interactions` and one for
+`upload`. Put the `upload` one in `.env.<project>` as `UPLOAD_URL=https://...` and run
+`npm run deploy` again: it becomes part of the personal codes.
 
 ### 4. Connect Discord
 
@@ -89,18 +106,17 @@ At the end it prints two URLs, one for `interactions` and one for `upload`.
    DISCORD_CHANNEL_ID=... DISCORD_BOT_TOKEN=... npm run panel
    ```
 
-### 5. Let NAVTOK upload
+### 5. Let players connect
 
-In GitHub → the repository → **Settings → Secrets and variables → Actions**, add:
+Publish a NAVTOK release that has *Connect to guild bot* in the tray menu (newer than v1.2.3). The
+repository needs no bot secrets. Each player who wants to share:
 
-* `NAVTOK_BOT_URL` = the `upload` URL from step 3
-* `NAVTOK_BOT_KEY` = the same key you stored as `NAVTOK_UPLOAD_KEY`
+1. updates (tray → Check for updates, then `/reload`),
+2. clicks **Connect NAVTOK** on the panel and pastes the code into NAVTOK (tray → *Connect to guild bot*),
+3. types `/navtok on profshare` in WoW, opens each profession window once, and types `/reload`.
 
-Publish a new release. Players update (tray → Check for updates, then `/reload`), open each of
-their profession windows once, and `/reload` or log out. They then show up in the bot.
-
-For a single player without a new release, add `"bot_url"` and `"bot_key"` to
-`%LOCALAPPDATA%\NAVTOK\config.json` and restart NAVTOK.
+When a new version of the bot has other buttons, the first click on the old panel replaces it with the new one.
+For a change of text only, run `npm run panel` with `DISCORD_MESSAGE_ID=...` as well.
 
 ## If answers are slow
 

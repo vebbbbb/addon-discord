@@ -127,43 +127,89 @@ func (c *Client) Validate(ctx context.Context) error {
 // Post sends one message, optionally with a JPEG attachment. It waits out a known exhausted
 // rate-limit bucket first. Errors: *RateLimitError, *PermanentError or a transient error.
 func (c *Client) Post(ctx context.Context, msg Message, image []byte) error {
-	if !c.anyHost && !ValidURL(c.URL) {
-		return &PermanentError{Body: "not a Discord webhook URL (https://discord.com/api/webhooks/...)"}
-	}
-	if wait := c.blockedUntil.Sub(c.now()); wait > 0 {
-		if err := c.sleep(ctx, wait); err != nil {
-			return err
-		}
-	}
+	_, err := c.Send(ctx, msg, image)
+	return err
+}
+
+// Send is Post that also returns the ID of the new message, for Edit.
+func (c *Client) Send(ctx context.Context, msg Message, image []byte) (string, error) {
 	body, ctype, err := encode(Sanitize(msg), image)
+	if err != nil {
+		return "", &PermanentError{Body: err.Error()}
+	}
+	answer, err := c.do(ctx, http.MethodPost, "?wait=true", body, ctype)
+	if err != nil {
+		return "", err
+	}
+	var m struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(answer, &m) // no ID: the message is posted, it just cannot be edited later
+	if !messageIDRe.MatchString(m.ID) {
+		return "", nil
+	}
+	return m.ID, nil
+}
+
+var messageIDRe = regexp.MustCompile(`^\d+$`)
+
+// Edit replaces a message this webhook posted, its picture included (no image = no picture).
+func (c *Client) Edit(ctx context.Context, id string, msg Message, image []byte) error {
+	if !messageIDRe.MatchString(id) {
+		return &PermanentError{Body: "not a message ID"}
+	}
+	msg = Sanitize(msg)
+	// "attachments" lists what the message keeps: always sent, or the old picture would stay as well
+	keep := msg.Attachments
+	if keep == nil {
+		keep = []Attachment{}
+	}
+	body, ctype, err := encode(struct {
+		Message
+		Attachments []Attachment `json:"attachments"`
+	}{msg, keep}, image)
 	if err != nil {
 		return &PermanentError{Body: err.Error()}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+"?wait=true", bytes.NewReader(body))
+	_, err = c.do(ctx, http.MethodPatch, "/messages/"+id, body, ctype)
+	return err
+}
+
+// do sends one request to the webhook URL + suffix and returns Discord's answer.
+func (c *Client) do(ctx context.Context, method, suffix string, body []byte, ctype string) ([]byte, error) {
+	if !c.anyHost && !ValidURL(c.URL) {
+		return nil, &PermanentError{Body: "not a Discord webhook URL (https://discord.com/api/webhooks/...)"}
+	}
+	if wait := c.blockedUntil.Sub(c.now()); wait > 0 {
+		if err := c.sleep(ctx, wait); err != nil {
+			return nil, err
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.URL+suffix, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req.Header.Set("Content-Type", ctype)
 	req.Header.Set("User-Agent", c.UserAgent)
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return nil, ctx.Err()
 		}
-		return redact(err) // transient (offline, DNS, timeout); never quote the URL (token)
+		return nil, redact(err) // transient (offline, DNS, timeout); never quote the URL (token)
 	}
 	defer resp.Body.Close()
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	c.trackBucket(resp.Header)
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
-		return nil
+		return respBody, nil
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return &RateLimitError{After: retryAfter(resp.Header, respBody)}
+		return nil, &RateLimitError{After: retryAfter(resp.Header, respBody)}
 	case resp.StatusCode >= 500:
-		return fmt.Errorf("discord: HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("discord: HTTP %d", resp.StatusCode)
 	default:
-		return &PermanentError{Status: resp.StatusCode, Body: MaskURL(strings.TrimSpace(string(respBody)))}
+		return nil, &PermanentError{Status: resp.StatusCode, Body: MaskURL(strings.TrimSpace(string(respBody)))}
 	}
 }
 
@@ -189,7 +235,7 @@ func retryAfter(h http.Header, body []byte) time.Duration {
 	return 2 * time.Second
 }
 
-func encode(msg Message, image []byte) ([]byte, string, error) {
+func encode(msg any, image []byte) ([]byte, string, error) {
 	js, err := json.Marshal(msg)
 	if err != nil {
 		return nil, "", err

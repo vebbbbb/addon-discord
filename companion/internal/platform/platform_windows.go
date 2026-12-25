@@ -99,6 +99,12 @@ func AskWebhook(prompt string) (string, bool) {
 	return s, true
 }
 
+// AskCode asks for the guild bot's personal code. ok=false when cancelled.
+func AskCode(prompt string) (string, bool) {
+	s, err := zenity.Entry(prompt, zenity.Title(AppName+" - guild bot"), zenity.Width(520))
+	return s, err == nil
+}
+
 // ShowError shows an error dialog.
 func ShowError(msg string) { _ = zenity.Error(msg, zenity.Title(AppName)) }
 

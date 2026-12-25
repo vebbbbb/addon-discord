@@ -9,6 +9,24 @@ N.SCORE_DELAY = 1
 N.BUCKET = 30
 N.MAX_POSTED = 50
 
+-- map id -> the reputation it gives { Alliance, Horde }
+N.FACTIONS = {
+  [30] = { 730, 729 },  -- Alterac Valley: Stormpike Guard, Frostwolf Clan
+  [489] = { 890, 889 }, -- Warsong Gulch: Silverwing Sentinels, Warsong Outriders
+  [529] = { 509, 510 }, -- Arathi Basin: The League of Arathor, The Defilers
+}
+
+-- the player's standing with this battleground's faction: "name~standingID~points~of", nil when unknown
+function N:Rep()
+  local mapId = GetInstanceInfo and tonumber((select(8, GetInstanceInfo())))
+  local ids = mapId and self.FACTIONS[mapId]
+  if not ids then return nil end
+  local name, standing, points, of = ns.API.FactionByID(UnitFactionGroup("player") == "Horde" and ids[2] or ids[1])
+  if not name then return nil end
+  if not points then return name .. "~" .. standing end
+  return name .. "~" .. standing .. "~" .. points .. "~" .. of
+end
+
 local function activeBattlefield()
   if not GetBattlefieldStatus then return nil end -- not in Forever's UI (it uses C_PvP.*)
   local max = (GetMaxBattlefieldID and GetMaxBattlefieldID()) or MAX_BATTLEFIELD_QUEUES or 3
@@ -98,6 +116,7 @@ function N:Finish(winner, runMs)
       result = self:Result(winner),
       duration = math.floor((runMs or 0) / 1000),
       kb = row.kb, hk = row.hk, deaths = row.deaths, honor = row.honor,
+      rep = self:Rep(),
     }
     -- one post per group (guild members in the same battleground)
     ns.Group.Share("B:" .. keys[1], function()
@@ -135,5 +154,6 @@ function N:Init()
 end
 
 function N:Test()
-  return { bg = "Warsong Gulch", result = "win", duration = 1234, kb = 7, hk = 31, deaths = 2, honor = 412 }
+  return { bg = "Warsong Gulch", result = "win", duration = 1234, kb = 7, hk = 31, deaths = 2, honor = 412,
+    rep = "Silverwing Sentinels~6~4200~12000" }
 end

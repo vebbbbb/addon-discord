@@ -10,6 +10,9 @@ globals = {
 read_globals = {
   -- Blizzard tables: add keys to them, never assign the global itself (taints Blizzard code)
   "UISpecialFrames",
+  "ERR_TRADE_COMPLETE", "GetLootSlotInfo", "GetLootSlotLink", "GetMasterLootCandidate", "GetNumLootItems",
+  "GetPlayerTradeMoney", "GetTargetTradeMoney", "GetTradePlayerItemInfo", "GetTradePlayerItemLink",
+  "GetTradeTargetItemInfo", "GetTradeTargetItemLink",
   "Ambiguate", "CLOSE", "COMBATLOG_HONORGAIN", "C_AddOnProfiler", "C_ChatInfo", "C_Container", "C_DeathRecap",
   "C_Item", "C_LootHistory", "C_MajorFactions", "C_MerchantFrame", "C_PartyInfo", "C_QuestLog", "C_PvP", "C_Reputation", "C_SkillInfo",
   "C_Spell", "C_SpellBook", "C_Timer", "C_TradeSkillUI", "C_TooltipInfo", "ITEM_REQ_REPUTATION", "ITEM_SPELL_TRIGGER_ONEQUIP", "TooltipUtil", "CreateFrame", "DEFAULT_CHAT_FRAME", "DUNGEON", "Enum",
@@ -31,7 +34,7 @@ read_globals = {
   "UIParent", "UnitCanAttack", "UnitClass", "UnitClassification", "UnitExists",
   "UnitFactionGroup", "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsPlayer",
   "UnitIsTapDenied", "UnitLevel", "UnitName", "UnitPVPRank", "WorldFrame", "YES", "YOU", "bit",
-  "date", "hooksecurefunc", "time",
+  "date", "hooksecurefunc", "issecretvalue", "time",
 }
 files["addon/NavtokDiscord/Data/*.lua"] = { max_line_length = false }
 self = false -- notifier methods (N:Init, N:Test) need not use self

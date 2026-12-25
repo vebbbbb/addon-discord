@@ -485,6 +485,29 @@ func TestBGKillDeathRatio(t *testing.T) {
 	}
 }
 
+func TestBGReputation(t *testing.T) {
+	for in, want := range map[string]string{
+		"Silverwing Sentinels~6~4200~12000": "Silverwing Sentinels: **Honored** 4,200 / 12,000",
+		"The Defilers~8":                    "The Defilers: **Exalted**",
+		"The Defilers~5~a~b":                "The Defilers: **Friendly**",
+		"":                                  "",
+		"The Defilers":                      "",
+		"The Defilers~x~1~2":                "",
+	} {
+		got := ""
+		for _, em := range Build(ev("bg", map[string]string{"bg": "WSG", "result": "win", "rep": in}), Options{}).Embeds {
+			for _, f := range em.Fields {
+				if f.Name == "Reputation" {
+					got = f.Value
+				}
+			}
+		}
+		if got != want {
+			t.Errorf("rep %q = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestPvPKillerLine(t *testing.T) {
 	m := Build(ev("death", map[string]string{"zone": "Searing Gorge", "killer": "Ramsi", "pvp": "1",
 		"killerClass": "DEATHKNIGHT", "killerLevel": "60"}), Options{})
@@ -664,5 +687,29 @@ func TestFinalBossWithShotSeqIsNotASummary(t *testing.T) {
 	em := Build(e, Options{}).Embeds[0]
 	if em.Title != "Defeated Overlord Wyrmthalak - Lower Blackrock Spire" || em.Description != "Cleared!" {
 		t.Fatalf("%q %q", em.Title, em.Description)
+	}
+}
+
+func TestAuditPosts(t *testing.T) {
+	m := Build(ev("audit", map[string]string{"sub": "loot", "mark": "de", "itemId": "5001", "quality": "4", "count": "1",
+		"item": "Epic Helm", "to": "Thrall", "place": "Molten Core", "boss": "Ragnaros"}), Options{WowheadBase: "https://w"})
+	em := m.Embeds[0]
+	if em.Title != "[Epic Helm] → Thrall" || !strings.Contains(em.Description, "**Disenchant** · Master loot") ||
+		em.URL != "https://w/item=5001" || em.Color != QualityColors[4] || m.Content != "-# Navtok · loot audit disenchant" {
+		t.Fatalf("%+v %q", em, m.Content)
+	}
+	if len(em.Fields) != 2 || em.Fields[0].Value != "Molten Core" || em.Fields[1].Value != "Ragnaros" {
+		t.Fatalf("fields %+v", em.Fields)
+	}
+	// a trade; the received list was shortened (3 items, 1 shown), nobody answered, the player is hidden
+	m = Build(ev("audit", map[string]string{"sub": "trade", "item": "Blue Boots", "quality": "3", "gotMoney": "500000",
+		"got": "Green Cloth x20", "gotCount": "3", "conf": "no"}), Options{})
+	em = m.Embeds[0]
+	if em.Title != "[Blue Boots] → unknown player" || !strings.Contains(em.Description, "**Not marked** · Trade") ||
+		!strings.Contains(em.Description, "did not confirm") {
+		t.Fatalf("%+v", em)
+	}
+	if len(em.Fields) != 2 || em.Fields[0].Name != "Money received" || em.Fields[1].Value != "Green Cloth x20; and 2 more" {
+		t.Fatalf("fields %+v", em.Fields)
 	}
 }

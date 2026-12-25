@@ -104,3 +104,28 @@ H.test("merge: the winner keeps the lines it already carries (weekly satchel loo
   H.contains(data.more, "4x Thorium Bar")
   H.contains(data.more, "Looted [Thunderfury]")
 end)
+
+-- Cake: "Master of Alterac Valley" and, right after it, "Now Exalted with Stormpike Guard". The faction list
+-- is scanned 2 s after UPDATE_FACTION, when the challenge's merge window has already closed.
+H.test("merge: a reputation challenge is one post, the standing noticed after it is not posted again", function()
+  local ns = H.Boot({ setup = function(w)
+    w.factions = { { name = "Stormpike Guard", standingID = 7, factionID = 730 },
+      { name = "Stormwind", standingID = 5, factionID = 72 } }
+  end })
+  W.factions[1].standingID = 8
+  W.Fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Stormpike Guard increased by 100.")
+  W.Fire("UPDATE_FACTION")
+  W.Fire("ACHIEVEMENT_EARNED", 62046) -- Master of Alterac Valley
+  W.Advance(8)
+  H.eq(#logged(ns), 1)
+  H.contains(last(ns), '"type":"legacy"')
+  W.factions[2].standingID = 6 -- another faction, not what the challenge says
+  W.Fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Stormwind increased by 100.")
+  W.Fire("UPDATE_FACTION"); W.Advance(5)
+  H.eq(#logged(ns), 2)
+  H.contains(last(ns), '"faction":"Stormwind"')
+  W.Advance(20)
+  W.factions[2].standingID = 8 -- Exalted later on, without a challenge
+  W.Fire("UPDATE_FACTION"); W.Advance(5)
+  H.eq(#logged(ns), 3)
+end)

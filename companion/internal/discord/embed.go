@@ -78,6 +78,28 @@ var Standings = map[int]string{
 	1: "Hated", 2: "Hostile", 3: "Unfriendly", 4: "Neutral", 5: "Friendly", 6: "Honored", 7: "Revered", 8: "Exalted",
 }
 
+// bgRep renders "faction~standingID~points~of" (points only below Exalted), "" when it is not that.
+func bgRep(s string) string {
+	p := strings.Split(s, "~")
+	if len(p) < 2 || p[0] == "" {
+		return ""
+	}
+	id, _ := strconv.Atoi(p[1])
+	label := Standings[id]
+	if label == "" {
+		return ""
+	}
+	out := mdEscape(p[0]) + ": **" + label + "**"
+	if len(p) == 4 {
+		at, err1 := strconv.Atoi(p[2])
+		of, err2 := strconv.Atoi(p[3])
+		if err1 == nil && err2 == nil && of > 0 {
+			out += " " + thousands(at) + " / " + thousands(of)
+		}
+	}
+	return out
+}
+
 var standingColors = map[int]int{5: 0x2ECC71, 6: 0x1ABC9C, 7: 0x3498DB, 8: 0xF1C40F}
 
 const (
@@ -439,6 +461,67 @@ func firstNonEmpty(a, b string) string {
 	return b
 }
 
+// auditMark is what the master looter said the item was for.
+func auditMark(e *event.Event) string {
+	switch e.Get("mark") {
+	case "ms":
+		return "Main spec"
+	case "os":
+		return "Off spec"
+	case "de":
+		return "Disenchant"
+	}
+	return "Not marked"
+}
+
+// auditEmbed: one item handed out by the master looter or traded away.
+func auditEmbed(e *event.Event, em *Embed, wowhead string) {
+	item := firstNonEmpty(e.Get("item"), "item "+e.Get("itemId"))
+	em.Title = "[" + item + "]"
+	if c := e.Int("count"); c > 1 {
+		em.Title += fmt.Sprintf(" x%d", c)
+	}
+	em.Title += " → " + firstNonEmpty(e.Get("to"), "unknown player")
+	verb := "Master loot"
+	if e.Get("sub") == "trade" {
+		verb = "Trade"
+	}
+	em.Description = "**" + auditMark(e) + "** · " + verb
+	if e.Get("conf") == "no" {
+		em.Description += "\n⚠ The game did not confirm that the item was handed out."
+	}
+	add := func(name, v string) {
+		if v != "" {
+			em.Fields = append(em.Fields, EmbedField{Name: name, Value: mdEscape(v), Inline: true})
+		}
+	}
+	add("Where", e.Get("place"))
+	add("Last boss", e.Get("boss"))
+	if v := e.Int("money"); v > 0 {
+		add("Money given", moneyText(v))
+	}
+	if v := e.Int("gotMoney"); v > 0 {
+		add("Money received", moneyText(v))
+	}
+	if n := e.Int("gotCount"); n > 0 {
+		got := e.Get("got") // a long list is shortened to fit the barcode: say how many are missing
+		shown := 0
+		if got != "" {
+			shown = strings.Count(got, "; ") + 1
+		}
+		if n > shown {
+			got = strings.TrimPrefix(fmt.Sprintf("%s; and %d more", got, n-shown), "; ")
+		}
+		add("Items received", got)
+	}
+	if c, ok := QualityColors[e.Int("quality")]; ok && e.Get("quality") != "" {
+		em.Color = c
+	}
+	if id := e.Get("itemId"); id != "" && id != "0" && wowhead != "" {
+		em.URL = wowhead + "/item=" + id
+	}
+}
+
 // SearchTag is the searchable word for a post type ("death", "pvp", "need", ...).
 func SearchTag(e *event.Event) string {
 	switch {
@@ -458,6 +541,12 @@ func SearchTag(e *event.Event) string {
 		return "bought"
 	case e.Type == "weekly":
 		return "weekly"
+	case e.Type == "audit":
+		kind := "loot audit "
+		if e.Get("sub") == "trade" {
+			kind = "trade audit "
+		}
+		return kind + strings.ToLower(auditMark(e))
 	case e.Type == "quest":
 		return "quest " + e.Get("sub")
 	case e.Type == "pvp":
@@ -586,6 +675,8 @@ func Build(e *event.Event, o Options) Message {
 		}
 	case "buy":
 		buyEmbed(e, &em, wowhead)
+	case "audit":
+		auditEmbed(e, &em, wowhead)
 	case "weekly":
 		em.Title = "Weekly quest: " + e.Get("item")
 		if v := e.Int("value"); v > 0 {
@@ -745,6 +836,9 @@ func Build(e *event.Event, o Options) Message {
 			em.Fields = append(em.Fields, EmbedField{Name: "K/D", Value: fmt.Sprintf("%.2f", kills/d), Inline: true})
 		}
 		add("Honor", "honor")
+		if r := bgRep(e.Get("rep")); r != "" {
+			em.Fields = append(em.Fields, EmbedField{Name: "Reputation", Value: r, Inline: true})
+		}
 		if d := e.Int("duration"); d > 0 {
 			em.Fields = append(em.Fields, EmbedField{Name: "Duration", Value: fmtDuration(d), Inline: true})
 		}

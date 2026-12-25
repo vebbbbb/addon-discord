@@ -55,17 +55,35 @@ Settings, state and log live in `~/.config/NAVTOK/`.
 | Level | you level up (screenshot catches the level-up glow) |
 | Reputation | you reach Friendly, Honored, Revered or Exalted with a faction |
 | Death | you die (zone, and the killer when it can be told); **PvP deaths** show as "Killed by \<player\> (PvP)" in red. Every **50th death** (lifetime) and every **50th death to another player** gets an extra line, and from the 3rd death of a session a **flavour line** ("Kjell died for the 5th time this session, are you okay?"). Lines are in `Data/DeathLines.lua`. Deaths can't be switched off. |
-| Dungeon / raid | you kill a final boss from NAVTOK's list (instant post). Left without the final boss? When you leave (alive) WoW asks *"Did you complete Blackmaw Hold?"*; **Yes** posts it with the screenshot of your last boss kill. Dying and running back never asks. |
+| Dungeon / raid | you kill a final boss from NAVTOK's list (instant post). Left without the final boss? When you leave (alive) WoW asks *"Did you complete Blackmaw Hold?"*; **Yes** posts it with the screenshot of your last boss kill. Dying and running back never asks. Runs of the same dungeon in a row are **one post** that is updated after each run (time per run, total, average, fastest); a break of more than an hour starts a new one |
 | Raid boss (current tier) | in **Hyjal Summit** and **The Barrow Deeps** every boss kill is one post for the raid: "Defeated Old Gloomlurker - **4/13** bosses in Hyjal Summit", and "Hyjal Summit cleared! (13/13)" for the last one. The count comes from the raid lockout, so bosses killed before you joined count too |
 | Rare | you kill a rare or rare-elite mob |
-| Battleground | a battleground ends: win or loss, duration, your kills, deaths and honor |
+| Battleground | a battleground ends: win or loss, duration, your kills, deaths, honor and current standing with the battleground's faction. Matches played in a row are **one post** that is updated after each match (score, one line per match, totals); a break of more than an hour starts a new one |
 | Legacy | you complete a legacy challenge (all 176 from the game data: Classes, Tradeskills, Dungeons, Raids, PvP, Adventure) |
 
 **Guild professions in Discord.** With the guild bot set up (`bot/README.md`), the
 #professions channel gets a panel: *Find a recipe*, *Professions* and *Characters*, plus
 `/recipe`, `/professions` and `/crafters`. Answers are only visible to the person asking. Your
-data comes from NAVTOK: open each profession window once, then `/reload` or log out. Switch
-sharing off in `/navtok settings` ("Share my professions with the guild bot").
+data comes from NAVTOK, and **only if you opt in**: click *Connect NAVTOK* on
+the panel, paste your personal code into NAVTOK (tray → *Connect to guild bot*; Linux:
+`navtok --connect <code>`), then tick "Share my professions with the guild bot"
+in `/navtok settings` (or `/navtok on profshare`), open each profession window once, then `/reload`
+or log out. It counts for all your characters. Until then nothing is sent to the bot; your other
+posts are not affected. Switch it off again and the bot forgets your characters.
+
+**Loot audit (off by default).** For master looters: every item you hand out, and items you trade
+away while in a group, go to a **separate** Discord channel. NAVTOK asks what each item was for
+(**Main spec**, **Off spec** or **Disenchant**); without an answer within 2 minutes it is logged as
+"Not marked". To set it up:
+
+1. Create a webhook in the audit channel and paste it under tray → *Loot audit channel...* (Linux:
+   `navtok --audit-webhook <url>`, then restart NAVTOK).
+2. In WoW: `/navtok on audit` (master loot) and/or `/navtok on audittrade` (trades). Blue or better by
+   default: `/navtok set audit green` changes that.
+
+Audit posts have no picture and never go to the normal feed. Items won through *Request roll* are not
+logged: the game hands those out itself. NAVTOK still takes a screenshot per entry to send it right
+away; the file stays in your Screenshots folder.
 
 One action is one post: when several things happen together (Enchanting 225 completes the
 "Expert Enchanter" legacy challenge and raises your Legacy level), NAVTOK waits about 1.5 s and
@@ -86,11 +104,11 @@ a dungeon summary, a battleground result or a world PvP fight is posted **once f
 | Command | |
 |---|---|
 | `/navtok` | status, what is posted, and the list of commands |
-| `/navtok settings` | window: switch post types on/off, minimum rarity, profession milestones, level interval |
-| `/navtok off <type>` / `on <type>` | e.g. `/navtok off rare` (types: loot, need, equip, buy, weekly, recipe, level, skill, reputation, dungeon, raidboss, bg, rare, legacy, quest, riding, dualspec, profspec, pvp) |
+| `/navtok settings` | window with tabs: **Posts** (what is posted), **Rules** (minimum rarity, level interval, profession milestones), **Guild** (profession sharing, loot audit) and **Screenshot** (chat, barcode corner, test post). Point at a setting to see what it does |
+| `/navtok off <type>` / `on <type>` | e.g. `/navtok off rare` (types: loot, need, equip, buy, weekly, recipe, level, skill, reputation, dungeon, raidboss, bg, rare, legacy, quest, riding, dualspec, profspec, pvp, audit, audittrade) |
 | `/navtok errors` | the last errors NAVTOK caught (send these when something does not post) |
-| `/navtok set <name> <value>` | `loot epic`, `need green`, `boe rare`, `recipe green`, `skills 75,150,225,300`, `levels 5` |
-| `/navtok test <type>` | post a fake event (marked TEST). Types: bg, death, dungeon, equip, legacy, level, loot, buy, pvp, quest, rare, recipe, reputation, skill, unlock, weekly |
+| `/navtok set <name> <value>` | `loot epic`, `need green`, `boe rare`, `recipe green`, `audit rare`, `skills 75,150,225,300`, `levels 5` |
+| `/navtok test <type>` | post a fake event (marked TEST). Types: audit, bg, death, dungeon, equip, legacy, level, loot, buy, pvp, quest, rare, recipe, reputation, skill, unlock, weekly |
 | `/navtok position tl\|tr\|bl\|br` | move the barcode to another screen corner (default top-right) |
 | `/navtok chat on\|off` | hide chat in screenshots (default on) |
 | `/navtok done` | ask "dungeon complete?" for a run you left by dying (no popup appears then) |
@@ -100,7 +118,7 @@ a dungeon summary, a battleground result or a world PvP fight is posted **once f
 | `/navtok probe` | diagnostics for testers (see VERIFY.md) |
 | `/navtok probe quest` | prints quest ID, title, tag and reward IDs at every quest turn-in (for the data files) |
 
-Tray menu: **Last post**, **Send test**, **Check for updates**, **Open log**, **Quit**.
+Tray menu: **Last post**, **Send test**, **Check for updates**, **Connect to guild bot**, **Loot audit channel**, **Open log**, **Quit**.
 **Check for updates** downloads the newest NAVTOK from GitHub (new final bosses, fixes) and
 restarts it; type `/reload` in WoW afterwards.
 

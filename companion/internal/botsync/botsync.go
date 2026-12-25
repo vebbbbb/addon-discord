@@ -3,7 +3,8 @@
 // "who can craft X" in Discord. Only characters whose data changed since the last successful
 // upload are sent. Nothing is sent when no bot URL is configured.
 //
-// Network: HTTPS POST to Config.BotURL with "Authorization: Bearer <bot key>". The key is never
+// Network: HTTPS POST to Config.BotURL with "Authorization: Bearer <bot key>". Both come from
+// the personal code a guild member gets in Discord ("Connect NAVTOK") and pastes once. The key is never
 // logged. This is the only destination besides the webhook and GitHub Releases.
 package botsync
 
@@ -18,6 +19,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -91,6 +93,17 @@ func ValidURL(u string) bool {
 	return p.Scheme == "http" && (h == "127.0.0.1" || h == "localhost")
 }
 
+var codeRe = regexp.MustCompile(`^navtok:([a-z0-9.-]+\.[a-z]{2,}(?:/[A-Za-z0-9_-]+)*)/(\d{5,25}\.[A-Za-z0-9_-]{43})$`)
+
+// ParseCode splits a personal code (bot/src/core/member.ts connectCode) into the upload URL and key.
+func ParseCode(code string) (u, key string, ok bool) {
+	m := codeRe.FindStringSubmatch(strings.Trim(code, "` \t\r\n"))
+	if m == nil {
+		return "", "", false
+	}
+	return "https://" + m[1], m[2], true
+}
+
 // Client uploads to the bot.
 type Client struct {
 	URL, Key string
@@ -145,6 +158,17 @@ func (c *Client) Upload(ctx context.Context, body []byte) error {
 	default:
 		return &PermanentError{Status: resp.StatusCode}
 	}
+}
+
+// Check asks the bot whether it accepts the key, without changing anything: an empty upload is refused
+// as bad data (400) only after the key was accepted.
+func (c *Client) Check(ctx context.Context) error {
+	err := c.Upload(ctx, []byte("{}"))
+	var p *PermanentError
+	if errors.As(err, &p) && p.Status == http.StatusBadRequest {
+		return nil
+	}
+	return err
 }
 
 // IsPermanent reports a refused upload.
