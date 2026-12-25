@@ -178,3 +178,56 @@ H.test("group: messages blocked for good - known NAVTOK members decide without t
   H.eq(#ev, 2, "we are first among the known NAVTOK members: we post")
   H.contains(ev[2].raw, '"shotSeq"')
 end)
+
+local function posts(ns)
+  local n = 0
+  for _, e in ipairs(H.EventsOfType(ns, "dungeon")) do if not e.raw:find('"candidate"') then n = n + 1 end end
+  return n
+end
+
+H.test("group: grinding - a known final boss again within 10 minutes is a new run and posts again", function()
+  local ns = H.Boot({ setup = function(w) w.party = { "Zed" } end })
+  for i = 1, 3 do
+    enter("Deadmines", "party", 36)
+    W.Advance(400)
+    W.Fire("ENCOUNTER_END", 2747, "Edwin VanCleef", 0, 5, 1)
+    W.Advance(5)
+    H.eq(posts(ns), i)
+    W.Fire("ENCOUNTER_END", 2747, "Edwin VanCleef", 0, 5, 1) -- the event twice in one run: still one post
+    W.Advance(5)
+    H.eq(posts(ns), i, "once per run")
+    enter(nil)
+    W.Advance(30)
+  end
+end)
+
+H.test("group: grinding - a dungeon without a known final asks and posts after every run", function()
+  for _, party in ipairs({ {}, { "Kjell" } }) do
+    local ns = H.Boot({ setup = function(w) w.party = party end })
+    for i = 1, 3 do
+      enter("Blackmaw Hold", "party", 2974)
+      W.Advance(300)
+      W.Fire("ENCOUNTER_END", 3315, "Withermaw", 0, 5, 1)
+      W.Advance(60)
+      enter(nil)
+      H.eq(#W.popups, i, "asked after run " .. i)
+      W.ClickPopup("accept")
+      H.eq(posts(ns), i)
+      W.Advance(30)
+    end
+  end
+end)
+
+H.test("group: a late Yes for the last run does not cover the run that has begun since", function()
+  local ns = H.Boot({ setup = function(w) w.party = { "Kjell" } end })
+  enter("Blackmaw Hold", "party", 2974)
+  W.Advance(20)
+  W.AddonMsg("Kjell", "D\tS:2974") -- Kjell answers for the run before this one
+  W.Advance(300)
+  W.Fire("ENCOUNTER_END", 3315, "Withermaw", 0, 5, 1)
+  W.Advance(60)
+  enter(nil)
+  H.eq(#W.popups, 1)
+  W.ClickPopup("accept")
+  H.eq(posts(ns), 1)
+end)

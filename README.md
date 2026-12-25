@@ -55,10 +55,10 @@ Settings, state and log live in `~/.config/NAVTOK/`.
 | Level | you level up (screenshot catches the level-up glow) |
 | Reputation | you reach Friendly, Honored, Revered or Exalted with a faction |
 | Death | you die (zone, and the killer when it can be told); **PvP deaths** show as "Killed by \<player\> (PvP)" in red. Every **50th death** (lifetime) and every **50th death to another player** gets an extra line, and from the 3rd death of a session a **flavour line** ("Kjell died for the 5th time this session, are you okay?"). Lines are in `Data/DeathLines.lua`. Deaths can't be switched off. |
-| Dungeon / raid | you kill a final boss from NAVTOK's list (instant post). Left without the final boss? When you leave (alive) WoW asks *"Did you complete Blackmaw Hold?"*; **Yes** posts it with the screenshot of your last boss kill. Dying and running back never asks. |
+| Dungeon / raid | you kill a final boss from NAVTOK's list (instant post). Left without the final boss? When you leave (alive) WoW asks *"Did you complete Blackmaw Hold?"*; **Yes** posts it with the screenshot of your last boss kill. Dying and running back never asks. Runs of the same dungeon in a row are **one post** that is updated after each run (time per run, total, average, fastest); a break of more than an hour starts a new one |
 | Raid boss (current tier) | in **Hyjal Summit** and **The Barrow Deeps** every boss kill is one post for the raid: "Defeated Old Gloomlurker - **4/13** bosses in Hyjal Summit", and "Hyjal Summit cleared! (13/13)" for the last one. The count comes from the raid lockout, so bosses killed before you joined count too |
 | Rare | you kill a rare or rare-elite mob |
-| Battleground | a battleground ends: win or loss, duration, your kills, deaths and honor |
+| Battleground | a battleground ends: win or loss, duration, your kills, deaths, honor and current standing with the battleground's faction. Matches played in a row are **one post** that is updated after each match (score, one line per match, totals); a break of more than an hour starts a new one |
 | Legacy | you complete a legacy challenge (all 176 from the game data: Classes, Tradeskills, Dungeons, Raids, PvP, Adventure) |
 
 **Guild professions in Discord.** With the guild bot set up (`bot/README.md`), the
@@ -104,7 +104,7 @@ a dungeon summary, a battleground result or a world PvP fight is posted **once f
 | Command | |
 |---|---|
 | `/navtok` | status, what is posted, and the list of commands |
-| `/navtok settings` | window: switch post types on/off, minimum rarity, profession milestones, level interval |
+| `/navtok settings` | window with tabs: **Posts** (what is posted), **Rules** (minimum rarity, level interval, profession milestones), **Guild** (profession sharing, loot audit) and **Screenshot** (chat, barcode corner, test post). Point at a setting to see what it does |
 | `/navtok off <type>` / `on <type>` | e.g. `/navtok off rare` (types: loot, need, equip, buy, weekly, recipe, level, skill, reputation, dungeon, raidboss, bg, rare, legacy, quest, riding, dualspec, profspec, pvp, audit, audittrade) |
 | `/navtok errors` | the last errors NAVTOK caught (send these when something does not post) |
 | `/navtok set <name> <value>` | `loot epic`, `need green`, `boe rare`, `recipe green`, `audit rare`, `skills 75,150,225,300`, `levels 5` |

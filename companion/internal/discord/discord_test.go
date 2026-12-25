@@ -485,6 +485,29 @@ func TestBGKillDeathRatio(t *testing.T) {
 	}
 }
 
+func TestBGReputation(t *testing.T) {
+	for in, want := range map[string]string{
+		"Silverwing Sentinels~6~4200~12000": "Silverwing Sentinels: **Honored** 4,200 / 12,000",
+		"The Defilers~8":                    "The Defilers: **Exalted**",
+		"The Defilers~5~a~b":                "The Defilers: **Friendly**",
+		"":                                  "",
+		"The Defilers":                      "",
+		"The Defilers~x~1~2":                "",
+	} {
+		got := ""
+		for _, em := range Build(ev("bg", map[string]string{"bg": "WSG", "result": "win", "rep": in}), Options{}).Embeds {
+			for _, f := range em.Fields {
+				if f.Name == "Reputation" {
+					got = f.Value
+				}
+			}
+		}
+		if got != want {
+			t.Errorf("rep %q = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestPvPKillerLine(t *testing.T) {
 	m := Build(ev("death", map[string]string{"zone": "Searing Gorge", "killer": "Ramsi", "pvp": "1",
 		"killerClass": "DEATHKNIGHT", "killerLevel": "60"}), Options{})

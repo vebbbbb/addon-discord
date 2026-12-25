@@ -33,6 +33,26 @@ type file struct {
 	UsedShots map[string]int64 `json:"used_shots,omitempty"`
 	// ProfUploaded: per character key, the hash of the profession data last accepted by the bot.
 	ProfUploaded map[string]string `json:"prof_uploaded,omitempty"`
+	// Sessions: the posts that are updated while a character repeats the same thing (app.sessionKey): battlegrounds,
+	// or runs of one dungeon.
+	Sessions map[string]Session `json:"sessions,omitempty"`
+}
+
+// Session is one updating post: its message, the matches or runs in it (oldest first) and its picture.
+type Session struct {
+	MessageID string        `json:"message_id"`
+	Events    []event.Event `json:"events"`
+	ShotPath  string        `json:"shot_path,omitempty"`
+	Rect      [4]int        `json:"rect,omitempty"`
+	ShotWin   bool          `json:"shot_win,omitempty"` // the picture is from a won battleground
+}
+
+// LastTS is when the newest match or run ended.
+func (s Session) LastTS() int64 {
+	if len(s.Events) == 0 {
+		return 0
+	}
+	return s.Events[len(s.Events)-1].TS
 }
 
 // Pending is a queued post: the event and where its picture comes from.
@@ -314,6 +334,32 @@ func (s *Store) SetProfHash(key, hash string) error {
 		s.f.ProfUploaded = map[string]string{}
 	}
 	s.f.ProfUploaded[key] = hash
+	return s.saveLocked()
+}
+
+// Session returns the newest session with that key (a copy; empty when there is none).
+func (s *Store) Session(key string) Session {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b := s.f.Sessions[key]
+	b.Events = append([]event.Event(nil), b.Events...)
+	return b
+}
+
+// SetSession stores it and forgets the sessions nothing was added to for a week.
+func (s *Store) SetSession(key string, b Session) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.f.Sessions == nil {
+		s.f.Sessions = map[string]Session{}
+	}
+	cutoff := s.now().Add(-7 * 24 * time.Hour).Unix()
+	for k, v := range s.f.Sessions {
+		if v.LastTS() < cutoff {
+			delete(s.f.Sessions, k)
+		}
+	}
+	s.f.Sessions[key] = b
 	return s.saveLocked()
 }
 

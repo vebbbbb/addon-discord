@@ -139,11 +139,18 @@ function FrameMT:GetChildren()
   return unpack(out)
 end
 function FrameMT:SetAllPoints() end
+function FrameMT:SetText(t) self.label = t end
+function FrameMT:GetText() return self.label end
+function FrameMT:SetChecked(v) self.checked = v and true or false end
+function FrameMT:GetChecked() return self.checked end
+function FrameMT:SetEnabled(v) self.enabled = v and true or false end
+function FrameMT:SetWidth(w) self.w = w end
 function FrameMT:SetFrameStrata(s) self.strata = s end
 function FrameMT:SetFrameLevel(l) self.level = l end
 function FrameMT:SetClampedToScreen() end
-function FrameMT:CreateFontString()
-  local fs = W.NewFrame("FontString")
+function FrameMT:CreateFontString(_, _, font)
+  local fs = W.NewFrame("FontString", nil, self)
+  fs.font = font
   fs.SetText = function(self, t) self.text = t end
   return fs
 end

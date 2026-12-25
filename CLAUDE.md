@@ -120,6 +120,15 @@ queued again at start (`App.resumePending`). Screenshots attached to a post are 
 (allowed_mentions parse [], Discord length limits); the client only posts to discord.com /
 discordapp.com webhooks and never logs the token (logx masks it too).
 
+**Sessions** (`app/session.go`, `discord/session.go`): battlegrounds, and repeat runs of one dungeon, are ONE post: the
+first is a normal post, later ones edit that message (`discord.Editor`: Send returns the ID, Edit = PATCH
+`<webhook>/messages/<id>`). `sessionKey` groups them: one battleground session per character, one per dungeon (instance +
+known final boss; raid bosses with `total` never). state.json `sessions` keeps message ID, events and picture. The
+decision new post / edit is made in the sender's goroutine (`Job.Deliver`), state is written only after Discord
+accepted it. New post when more than `SessionGap` (1 h) lies between the end of one and the start of the next, or when
+the edit is refused (message deleted, other webhook). Picture: the newest won battleground, else the newest event.
+Test events and dry runs post each one.
+
 Never posting twice comes from `state.Claim` (in memory, shared by every path) plus
 `state.MarkPosted` (persisted). Claims are released on permanent failure. Transient failures
 (offline, 5xx) retry forever with backoff from 2 s to 5 min, and 429 waits for `retry_after`.
@@ -148,7 +157,7 @@ SavedVariables JSON line (sorted keys), produced by `Core.lua` `ns.Emit`:
 | reputation | faction, standing (5..8) | UPDATE_FACTION, standingID cached per faction in `char.rep`, posted on increase | 0 |
 | death | zone, subzone, killer? | PLAYER_DEAD (ignored for 3 s after login and inside battlegrounds: `ns.API.InBattleground`, any of IsInInstance pvp, C_PvP.IsBattleground, UnitInBattleground, GetInstanceInfo map 30/489/529, an active GetBattlefieldStatus); killer = C_DeathRecap if present, else hostile target or last hostile target | 0 |
 | dungeon | encounterId, encounter, instance, bosses, duration, shotSeq, group, total | ENCOUNTER_END success: known final boss (`Data.FindFinalBoss`, Forever ids) posts at once. Any other boss kill emits a *candidate* (flag C, `candidate=true`): the companion stores its screenshot (state.json `candidates`, key `<char>#<seq>`) and never posts it. Leaving the instance ALIVE (`char.run`, persisted) with no known final asks via NAVTOK's own dialog frame (not a Blizzard StaticPopup: that taints) "Did you complete X?"; Yes emits a summary with `shotSeq` = last candidate's seq and the companion posts it with that screenshot. Leaving dead/ghost marks the run `away` (no popup); re-entering continues it; `/navtok done` asks manually. **Current-tier raids** (`ns.Data.ProgressRaids` in Data/Dungeons.lua, MAINTAINED BY HAND: Hyjal Summit 2981 = 13, The Barrow Deeps 3052 = 8 + optional Chillhowl): every boss kill is a group post (`Group.Share` "K:<id>", kind `raidboss`) with `bosses` = killed and `total`; killed = GetInstanceLockTimeRemaining encountersCompleted (+1 when GetInstanceLockTimeRemainingEncounter does not flag the boss yet), else the run's own kills; no candidates and no popup for such a run | 0.5 s, priority |
-| bg | bg, result (win/loss/draw), duration, kb, hk, deaths, honor, group | UPDATE_BATTLEFIELD_STATUS/SCORE + GetBattlefieldWinner in a pvp instance; once per instance key (persisted in `char.bg.posted`) | ~1 s, priority |
+| bg | bg, result (win/loss/draw), duration, kb, hk, deaths, honor, group, rep (`name~standingID~points~of` of the battleground's own faction, `N.FACTIONS` by map id; points only below Exalted) | UPDATE_BATTLEFIELD_STATUS/SCORE + GetBattlefieldWinner in a pvp instance; once per instance key (persisted in `char.bg.posted`) | ~1 s, priority |
 | legacy | achievementId, text, group, llvl, lup | ACHIEVEMENT_EARNED for an id in `Data.Legacy` (localized name via GetAchievementInfo; single-zone "Explore X" steps only if `legacyZones`); fallback when the event does not exist: CHAT_MSG_SYSTEM matching `legacyPatterns` | 0 |
 | equip | itemId, quality, slot, item, gear, stats | EQUIP_BIND_CONFIRM / AUTOEQUIP_BIND_CONFIRM (BoE bind popup), then PLAYER_EQUIPMENT_CHANGED within 15 s with the same item; quality ≥ `equipMinQuality` (3); skipped when the item was posted as loot (need win / epic loot) in the last 24 h (`char.lootPosted`) | 0.3 s |
 | buy | itemId, quality, item, count, cost, gear, stats, rep, items | BuyMerchantItem hooked (hooksecurefunc); the merchant slot is read right then: item (GetMerchantItemLink), gear type (classID 2/4 only, so reagents and crates never post), cost in a tracked currency (GetMerchantItemCostItem link `currency:<id>`; tracked, `N.CURRENCIES`: 3469 Tarnished Undermine Real, 1792 Honor Points = PvP gear) **or** a reputation requirement (tooltip line from `ITEM_REQ_REPUTATION` via C_TooltipInfo.GetMerchantItem: Alterac Valley, Warsong Gulch, Arathi Basin and every other reputation vendor; `rep` = `Faction~Standing`); the gold price is part of `cost` as currency id 0 (copper); a purchase counts when its "You receive item" message arrives within 5 s (a refused one never posts). Purchases in a row are ONE post, made 3 s after the last (max 20 s): `item` = the first, `items` = the others as `name~gear~quality; ...` (trimmed from the end to fit), `count` = units, `cost` = total per currency `1792:4000,3469:225`. Settings kind `buy` | 0 |
@@ -160,7 +169,7 @@ SavedVariables JSON line (sorted keys), produced by `Core.lua` `ns.Emit`:
 | rare | npcId, classification, mobLevel, npc, zone, subzone, group | rare/rareelite unit (target, mouseover, nameplate) becomes dead and is not tap-denied, or CHAT_MSG_COMBAT_XP_GAIN "X dies..." for a rare seen in the last 120 s; once per GUID | 0 |
 | audit | sub, mark, itemId, quality, count, item, to, place, boss, conf, money, gotMoney, gotCount, got | OPT-IN (kinds `audit`, `audittrade`; `Notifiers/Audit.lua`). loot: GiveMasterLoot hooked, LOOT_SLOT_CLEARED within 5 s confirms (else `conf=no`); trade: offers copied at TRADE_ACCEPT_UPDATE, logged on UI_INFO_MESSAGE ERR_TRADE_COMPLETE while in a group, one entry per item. Quality ≥ `auditMinQuality` (3). NAVTOK's own frame asks ms/os/de (120 s, never opened in combat, open ones are logged at logout). Never merged; the companion (`app/audit.go`) posts it only to `audit_webhook_url`, own queue, no picture | 0, priority |
 
-Settings (`Options.lua`, `/navtok settings`): `settings.enabled[kind]` switches each kind off
+Settings (`Options.lua`, `/navtok settings`; `O.GROUPS` holds every switch with label, explanation and group, `PAGES` one tab each): `settings.enabled[kind]` switches each kind off
 (`ns.Emit(..., {kind=...})`; need wins use kind `need`); deaths can never be switched off; test
 events ignore the switches. Discord posts carry `content` "-# <char> · <tag>" (discord.SearchTag)
 because Discord search indexes message text, not embeds.
@@ -174,7 +183,7 @@ retries the claim every second and decides `LATE_WINDOW` (3 s) after it went out
 "D <key>" so later claimants skip it; after `LOCK_WAIT` (90 s) blocked it decides among the group
 members known to run NAVTOK ("V" hello on roster change). Dungeon embeds are summaries only when
 `shotSeq` is set and `encounterId` is not. `ns.Group.Done("S:<map>")` tells the group a dungeon summary
-was posted (their popup closes). World PvP kills are shared as "H <victim>". Deaths never use it.
+was posted (their popup closes). A posted key only covers the same run: `N:Covered` (summary: posted after our first boss) and `Group.Forget` (known final: posted before this run began), so quick repeat runs all post. World PvP kills are shared as "H <victim>". Deaths never use it.
 Death posts carry `deathNo` / `pvpDeathNo` on every 50th death (statistics 60 / 1501, seeded at login).
 Session deaths: `char.session.deaths` (new session only on a real login after >30 min offline,
 `char.lastSeen` stamped at login and PLAYER_LOGOUT, no heartbeat); flavour line at 3/5/7 and every death from 10, never

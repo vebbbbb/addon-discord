@@ -108,3 +108,33 @@ H.test("bg: modern client loss and draw", function()
   W.Advance(1.05)
   H.contains(H.EventsOfType(ns2, "bg")[1].raw, '"result":"draw"')
 end)
+
+-- one finished battleground; reps: faction id -> what C_Reputation.GetFactionDataByID returns
+local function finish(mapId, faction, reps)
+  local ns = H.Boot({ setup = function(w)
+    modern(w, 0)
+    w.player.faction = faction
+    w.instance = { name = "BG", type = "pvp", mapId = mapId }
+    C_Reputation = C_Reputation or {} -- W.Reset removes it again
+    C_Reputation.GetFactionDataByID = function(id) return reps[id] end
+  end })
+  W.Fire("PVP_MATCH_COMPLETE", 0, 600)
+  W.Advance(1.05)
+  return H.EventsOfType(ns, "bg")[1].raw
+end
+
+H.test("bg: carries the standing with the battleground's own faction", function()
+  local function rep(name, reaction, low, high, at)
+    return { name = name, reaction = reaction, currentReactionThreshold = low, nextReactionThreshold = high, currentStanding = at }
+  end
+  local reps = {
+    [889] = rep("Warsong Outriders", 6, 9000, 21000, 13200),
+    [890] = rep("Silverwing Sentinels", 5, 3000, 9000, 3000),
+    [510] = rep("The Defilers", 8, 42000, 42000, 42000),
+  }
+  H.contains(finish(489, "Horde", reps), '"rep":"Warsong Outriders~6~4200~12000"')
+  H.contains(finish(489, "Alliance", reps), '"rep":"Silverwing Sentinels~5~0~6000"')
+  H.contains(finish(529, "Horde", reps), '"rep":"The Defilers~8"')
+  H.ok(not finish(30, "Horde", reps):find('"rep"', 1, true), "unknown faction: the post simply has no standing")
+  H.ok(not finish(1, "Horde", reps):find('"rep"', 1, true), "unknown battleground")
+end)

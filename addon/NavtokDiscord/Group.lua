@@ -36,6 +36,12 @@ function G.IsDone(key, ttl)
   local at = G.done[key]
   return at ~= nil and GetTime() - at < (ttl or G.DONE_TTL)
 end
+
+-- Drops a posted key that is older than `age` seconds (it belongs to an earlier dungeon run).
+function G.Forget(key, age)
+  if G.done[key] and not G.IsDone(key, age) then G.done[key] = nil end
+end
+
 G.listeners = {} -- message kind -> list of fn(sender, payload)
 
 local function short(name)

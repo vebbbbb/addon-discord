@@ -174,7 +174,8 @@ Forever's client database defines the legacy challenges as achievements (176 of 
 - [ ] Recipe: use a recipe item from the bags -> "Learned [Recipe: X]" post; learning from a trainer
   must NOT post. If nothing, note the exact "You have learned ..." chat text.
 - [ ] PvP: die to a player (or in a battleground) -> red "Killed by <player> (PvP)".
-- [ ] `/navtok settings` opens the window; checkboxes, quality buttons and the two text fields work.
+- [ ] `/navtok settings` opens the window: the four tabs, checkboxes, `<` `>` buttons and the two text fields work, the
+      line at the bottom explains what the mouse is over, and no text overlaps (also with a larger UI scale).
 
 ## 7e. Quest rewards (`/navtok probe quest`)
 
@@ -349,6 +350,12 @@ missing (see docs/forever-api.md). Check after updating and `/reload`:
 - [ ] PvP rank posts: after a rank-up, the post names the right title for your faction (the
       Alliance/Horde key follows Blizzard's PVPRankFrame: 1 = Alliance). `/dump C_MajorFactions.GetCurrentRenownLevel(2800)`
       matches the rank shown in the character window.
+- [ ] Battleground session: play two matches in a row -> the first post changes to "2 battlegrounds: ..." with ONE picture
+      (not two), no second post. Delete it in Discord and play another -> a new post with all matches.
+- [ ] Dungeon grind: clear the same dungeon twice within an hour -> the first post changes to "<dungeon>: 2 runs". Also
+      with runs under 10 minutes in a group, and with a dungeon that asks "Did you complete ...?": every run counts.
+- [ ] Battleground reputation: the result post shows your standing with the battleground's faction (e.g. "Honored
+      4,200 / 12,000"), including the reputation the match itself gave.
 - [ ] Battleground result: finish a battleground and check the post (win/loss, kills, deaths, honor).
       `PVP_MATCH_COMPLETE` and `C_PvP.GetScoreInfoByPlayerGuid` are the documented sources.
 - [ ] Need win: `LOOT_ITEM_ROLL_WON` fires for you with rollType 1 (Need); one post per item.

@@ -69,7 +69,7 @@ var fields = map[string][]string{
 	"reputation": {"faction", "standing", "more"},
 	"death":      {"zone", "subzone", "killer", "killerClass", "killerLevel", "pvp", "deathNo", "pvpDeathNo", "session", "line", "more"},
 	"dungeon":    {"encounterId", "encounter", "instance", "bosses", "duration", "shotSeq", "group", "total", "more"},
-	"bg":         {"bg", "result", "duration", "kb", "hk", "deaths", "honor", "group", "more"},
+	"bg":         {"bg", "result", "duration", "kb", "hk", "deaths", "honor", "group", "rep", "more"},
 	"legacy":     {"achievementId", "text", "group", "llvl", "lup", "more"},
 	"rare":       {"npcId", "classification", "mobLevel", "npc", "zone", "subzone", "group", "more"},
 	"pvp":        {"sub", "count", "rank", "duration", "shotSeq", "zone", "extra", "group", "victims", "more"},

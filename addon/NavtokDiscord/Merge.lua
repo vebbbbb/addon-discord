@@ -129,6 +129,7 @@ function M.Combine(items)
     data.llvl = M.LegacyLevel()
     if levelUp > 0 then data.lup = levelUp end
     ns.lastLegacyPostAt = GetTime()
+    if M.Implied(win, { type = "reputation" }) then ns.lastRepChallengeAt = GetTime() end
   end
   if #lines > 0 then
     -- keep what the winning event already carries (the weekly post's satchel loot)

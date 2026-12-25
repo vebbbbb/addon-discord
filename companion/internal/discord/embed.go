@@ -78,6 +78,28 @@ var Standings = map[int]string{
 	1: "Hated", 2: "Hostile", 3: "Unfriendly", 4: "Neutral", 5: "Friendly", 6: "Honored", 7: "Revered", 8: "Exalted",
 }
 
+// bgRep renders "faction~standingID~points~of" (points only below Exalted), "" when it is not that.
+func bgRep(s string) string {
+	p := strings.Split(s, "~")
+	if len(p) < 2 || p[0] == "" {
+		return ""
+	}
+	id, _ := strconv.Atoi(p[1])
+	label := Standings[id]
+	if label == "" {
+		return ""
+	}
+	out := mdEscape(p[0]) + ": **" + label + "**"
+	if len(p) == 4 {
+		at, err1 := strconv.Atoi(p[2])
+		of, err2 := strconv.Atoi(p[3])
+		if err1 == nil && err2 == nil && of > 0 {
+			out += " " + thousands(at) + " / " + thousands(of)
+		}
+	}
+	return out
+}
+
 var standingColors = map[int]int{5: 0x2ECC71, 6: 0x1ABC9C, 7: 0x3498DB, 8: 0xF1C40F}
 
 const (
@@ -814,6 +836,9 @@ func Build(e *event.Event, o Options) Message {
 			em.Fields = append(em.Fields, EmbedField{Name: "K/D", Value: fmt.Sprintf("%.2f", kills/d), Inline: true})
 		}
 		add("Honor", "honor")
+		if r := bgRep(e.Get("rep")); r != "" {
+			em.Fields = append(em.Fields, EmbedField{Name: "Reputation", Value: r, Inline: true})
+		}
 		if d := e.Int("duration"); d > 0 {
 			em.Fields = append(em.Fields, EmbedField{Name: "Duration", Value: fmtDuration(d), Inline: true})
 		}

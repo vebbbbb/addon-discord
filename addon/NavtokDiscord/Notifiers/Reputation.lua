@@ -12,12 +12,19 @@ local N = ns.NewNotifier("reputation")
 N.MIN_POST_STANDING = 5 -- 5 Friendly, 6 Honored, 7 Revered, 8 Exalted
 N.GRACE = 30            -- seconds after login / a loading screen in which scans only seed
 N.SCAN_DELAY = 2      -- seconds between faction list scans while UPDATE_FACTION keeps coming
+N.CHALLENGE_WINDOW = 10 -- seconds after a reputation challenge's post in which Exalted is old news
 N.MSG_WINDOW = 10       -- a "reputation increased" message this recent makes a rise real
 
 function N:Real()
   local now = GetTime()
   if self.lastMsg and now - self.lastMsg <= self.MSG_WINDOW then return true end
   return not self.loadedAt or now - self.loadedAt > self.GRACE
+end
+
+-- The scan runs up to SCAN_DELAY after the gain, when the post of a reputation challenge ("Master of Alterac
+-- Valley") may already be out: that post has said it, so its Exalted is not posted again.
+function N:Told(standingID)
+  return standingID == 8 and ns.lastRepChallengeAt ~= nil and GetTime() - ns.lastRepChallengeAt <= self.CHALLENGE_WINDOW
 end
 
 function N:Scan(silent)
@@ -30,7 +37,8 @@ function N:Scan(silent)
       local key = factionID and tostring(factionID) or name
       local old = cache[key]
       cache[key] = standingID
-      if post and old and standingID > old and standingID >= self.MIN_POST_STANDING then
+      if post and old and standingID > old and standingID >= self.MIN_POST_STANDING
+        and not self:Told(standingID) then
         ns.Emit("reputation", { faction = name, standing = standingID })
       end
     end

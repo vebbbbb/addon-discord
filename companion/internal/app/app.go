@@ -260,7 +260,13 @@ func (a *App) enqueue(e *event.Event, jpg []byte, shotPath string, rect image.Re
 	}
 	msg := discord.Build(e, discord.Options{WowheadBase: a.Cfg.WowheadBase, HasImage: len(jpg) > 0})
 	summary := discord.Summary(e)
-	sender.Enqueue(&discord.Job{Event: e, Msg: msg, Image: jpg, Done: func(err error) {
+	var deliver func(context.Context, discord.Poster) error
+	if key := sessionKey(e); key != "" { // one post per session, updated after each match or run
+		deliver = func(ctx context.Context, p discord.Poster) error {
+			return a.deliverSession(ctx, p, key, e, jpg, shotPath, rect)
+		}
+	}
+	sender.Enqueue(&discord.Job{Event: e, Msg: msg, Image: jpg, Deliver: deliver, Done: func(err error) {
 		if err != nil {
 			a.State.Release(e)
 			_ = a.State.DropPending(e)
@@ -447,17 +453,8 @@ func (a *App) resumePending() {
 		}
 		var jpg []byte
 		if p.ShotPath != "" && e.Type != auditType {
-			if img, err := imageproc.Load(p.ShotPath); err == nil {
-				rect := image.Rect(p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3])
-				if rect.Empty() {
-					if res, derr := barcode.Decode(img); derr == nil {
-						rect = res.Rect
-					} else {
-						rect = a.expectedRect(img.Bounds())
-					}
-				}
-				jpg, _, _ = imageproc.Process(img, rect, a.Cfg.BarcodeRemoval, a.Cfg.MaxImageWidth, a.Cfg.JPEGQuality)
-			} else {
+			var err error
+			if jpg, err = a.shotImage(p.ShotPath, p.Rect); err != nil {
 				logx.Printf("queued post %s: screenshot gone (%v), posting without it", e.Key(), err)
 			}
 		}
@@ -467,6 +464,24 @@ func (a *App) resumePending() {
 		}
 		a.enqueue(&e, jpg, shotPath, image.Rect(p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]), a.now())
 	}
+}
+
+// shotImage prepares a screenshot file for posting again (r: its barcode rectangle, zero = unknown).
+func (a *App) shotImage(path string, r [4]int) ([]byte, error) {
+	img, err := imageproc.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	rect := image.Rect(r[0], r[1], r[2], r[3])
+	if rect.Empty() {
+		if res, derr := barcode.Decode(img); derr == nil {
+			rect = res.Rect
+		} else {
+			rect = a.expectedRect(img.Bounds())
+		}
+	}
+	jpg, _, err := imageproc.Process(img, rect, a.Cfg.BarcodeRemoval, a.Cfg.MaxImageWidth, a.Cfg.JPEGQuality)
+	return jpg, err
 }
 
 // candidateImage returns the kept screenshot a summary event points to (shotSeq): from

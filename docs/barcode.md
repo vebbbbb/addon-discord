@@ -88,7 +88,7 @@ posted.
 | `R` | reputation | faction, standing (1..8) | faction |
 | `D` | death | zone, subzone, killer, killerClass + killerLevel (players only), pvp (`1` = killed by a player / in a battleground), deathNo, pvpDeathNo, session (deaths this session), line (`<pool>:<index>` in Data/DeathLines.lua; the companion renders the text) | subzone, killer, zone |
 | `K` | dungeon | encounterId, encounter, instance, bosses (current-tier raid: bosses killed in the lockout), duration, shotSeq, group (group members, `, `-separated), total (current-tier raid: bosses in the raid) | instance, group, encounter |
-| `B` | bg | bg, result (`win`/`loss`/`draw`), duration (s), kb, hk, deaths, honor, group | group, bg |
+| `B` | bg | bg, result (`win`/`loss`/`draw`), duration (s), kb, hk, deaths, honor, group, rep (`name~standingID~points~of`) | group, bg |
 | `G` | legacy | achievementId, text, group, llvl (legacy level now), lup (levels gained with it) | group, text |
 | `E` | rare | npcId, classification, mobLevel, npc, zone, subzone, group | subzone, group, zone, npc |
 | `Q` | equip | itemId, quality, slot, item, gear, stats | stats, item |
